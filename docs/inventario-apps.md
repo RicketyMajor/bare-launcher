@@ -1,6 +1,6 @@
 # Inventario de apps
 
-Obtenido el 2026-11-07 desde Bare (`LauncherApps`, 121 actividades launcher). Los nombres aparecen en inglés porque el teléfono está en inglés. **Estado:** el usuario decidió los casos dudosos el 2026-11-07 (con motivo, YouShorts, apps de IA y Tailscale). Falta su aprobación final del documento completo.
+Obtenido el 2026-11-07 desde Bare (`LauncherApps`, 121 actividades launcher). Los nombres aparecen en inglés porque el teléfono está en inglés. **Estado: aprobado por el usuario el 2026-11-07.**
 
 Modos (spec 4.1): `libre` · `con-motivo` · `micro-app` · `oculta` · `bloqueada`. Lo que no esté listado aquí queda `oculta`.
 
@@ -87,6 +87,10 @@ Spotify, Netflix y Pinterest casi nunca generan avisos de mensajes, así que en 
 | App | Paquete |
 |---|---|
 | Mi Video + YouShorts | `com.miui.videoplayer` (se bloquea el paquete completo) |
+| App vault | `com.mi.globalminusscreen` |
+| Themes | `com.android.thememanager` |
+| Mi Picks | `com.xiaomi.mipicks` |
+| Services & feedback | `com.miui.miservice` |
 
 ## Propuesta inicial `oculta`
 
@@ -95,7 +99,6 @@ Spotify, Netflix y Pinterest casi nunca generan avisos de mensajes, así que en 
 - **Estudio, salud y otros:** Duolingo, EnglishScore, Photomath, Habits, Yazio, Smart Fit, Slack, Indeed, Booking.com, Entel, movistar (SIM), Cenco Malls, Papa Johns, Whoosh.
 - **Proyectos propios:** Transmisor (`cl.alonso.bunker`), paws_app (`com.example.paws_app`), Army Forge, BattleScribe, Club (WebAPK).
 - **Utilidades poco usadas:** OneDrive, FolderSync, RAR, ShareMe, Mi Mover, Mi Remote, Fing, Scanner (Xiaomi), File Manager (Xiaomi), Downloads, Security, Safety, Google One, Sticker Maker, Tabs, JBL Headphones, Sound Connect, Chrome Beta (nota 4), Max VPN (nota 3), Olauncher.
-- **Sistema Xiaomi (candidatas a `bloqueada`):** App vault, Themes, Mi Picks, Services & feedback.
 
 ## Notas
 
