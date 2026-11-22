@@ -18,6 +18,16 @@ android {
     buildFeatures {
         compose = true
     }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // ponytail: personal sideload; the local debug key signs release too, so install -r works both ways
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
 }
 
 dependencies {
