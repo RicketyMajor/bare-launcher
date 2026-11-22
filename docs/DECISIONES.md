@@ -2,6 +2,13 @@
 
 Formato ADR corto: contexto · decisión · alternativas · consecuencias. Más reciente arriba.
 
+## ADR-005 — Build diario: release + compilación AOT, sin baseline profile
+
+- **Contexto:** M0 pide arranque en frío < 500 ms y `gm` → Gmail < 300 ms. El build debug tarda 2,2–2,9 s en frío porque Compose corre sin optimizar. Bare se instala por adb en un solo teléfono.
+- **Decisión:** build release (R8 + `shrinkResources`) firmado con la clave debug local. Tras cada instalación, `adb shell cmd package compile -m speed -f dev.ricketymajor.bare` (lo hace `scripts/setup-device.ps1`). Primera medición: 516 ms de mediana, con las etiquetas de las apps todavía cargadas en el hilo principal.
+- **Alternativas:** baseline profile con un módulo macrobenchmark (lo que recomienda Google para apps distribuidas; agrega un segundo módulo); build debug a diario (lento).
+- **Consecuencias:** `:avisos-debug` solo existe en el build debug, que se instala cuando hace falta (misma firma: `install -r` funciona en ambos sentidos). Si algún día se distribuye la app, reevaluar el baseline profile.
+
 ## ADR-004 — Ranura de VPN: Bare siempre activa, Tailscale a demanda
 
 - **Contexto:** en el teléfono, Tailscale es la VPN siempre activa (`always_on_vpn_app = com.tailscale.ipn`). Android admite una sola VPN, y el filtro DNS de M5 es un `VpnService`.
