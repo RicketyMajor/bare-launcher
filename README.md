@@ -14,7 +14,7 @@ Full specification (Spanish): [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Status
 
-Phase 0 — discovery and scaffolding.
+Phase 1 — core: home, type-to-open search, notes.
 
 ## License
 

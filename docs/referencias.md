@@ -1,6 +1,6 @@
 # Referencias open source
 
-Repos clonados con `git clone --depth 1` en `refs/<owner>__<repo>` (git-ignored) el 2026-11-07. Licencias verificadas en el propio repo.
+Repos clonados con `git clone --depth 1` en `refs/<owner>__<repo>` (git-ignored) el 2026-11-07. Licencias verificadas en el propio repo. **Plan aprobado por el usuario el 2026-11-07.**
 
 ## Inventario
 
