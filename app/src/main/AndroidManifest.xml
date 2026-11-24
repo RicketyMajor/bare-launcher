@@ -9,6 +9,7 @@
     </queries>
 
     <application
+        android:name=".BareApp"
         android:label="bare"
         android:theme="@style/Theme.Bare"
         android:supportsRtl="true">
