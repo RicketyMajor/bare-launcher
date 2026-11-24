@@ -42,6 +42,7 @@ class HomeActivity : ComponentActivity() {
     private var apps by mutableStateOf(emptyList<LaunchableApp>())
     private var query by mutableStateOf("")
     private var message by mutableStateOf<String?>(null)
+    private var confirm by mutableStateOf<LaunchableApp?>(null)
     private var resets by mutableIntStateOf(0)
     private var resumes by mutableIntStateOf(0)
 
@@ -87,6 +88,7 @@ class HomeActivity : ComponentActivity() {
         LaunchedEffect(resets) {
             if (resets > 0) {
                 query = ""
+                confirm = null
                 focusManager.clearFocus()
                 keyboard?.hide()
             }
@@ -107,8 +109,17 @@ class HomeActivity : ComponentActivity() {
             (input as? Input.Query)?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, emptyMap()) }
         }
         val matched = (input as? Input.Command)?.let { matchCommands(it.text, commands) }.orEmpty()
+        LaunchedEffect(search?.autoOpen) {
+            search?.autoOpen?.let { entry -> byId[entry.id]?.let(::open) }
+        }
 
+        val pending = confirm
         val lines = when {
+            pending != null -> listOf(
+                Line("¿abrir ${pending.entry.label.lowercase()}?", dim = true),
+                Line("[sí]") { open(pending) },
+                Line("[no]") { confirm = null },
+            )
             search != null -> search.hits.mapNotNull { hit ->
                 byId[hit.app.id]?.let { app -> Line(hit.app.label.lowercase()) { request(app, hit) } }
             }
@@ -116,7 +127,10 @@ class HomeActivity : ComponentActivity() {
         }
         HomeScreen(
             query = query,
-            onQueryChange = { query = it },
+            onQueryChange = {
+                query = it
+                confirm = null
+            },
             onEnter = { enter(input, search, matched, byId) },
             lines = lines,
             footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() },
@@ -126,14 +140,16 @@ class HomeActivity : ComponentActivity() {
 
     private fun enter(input: Input, search: Search?, matched: List<String>, byId: Map<String, LaunchableApp>) {
         when (input) {
-            is Input.Query -> search?.hits?.firstOrNull()?.let { hit -> byId[hit.app.id]?.let { request(it, hit) } }
+            is Input.Query -> confirm?.let(::open)
+                ?: search?.hits?.firstOrNull()?.let { hit -> byId[hit.app.id]?.let { request(it, hit) } }
             is Input.Command -> matched.firstOrNull()?.let(::runCommand)
             is Input.Note -> Unit // Task 10
         }
     }
 
-    @Suppress("UNUSED_PARAMETER") // Task 7 uses hit.hidden
-    private fun request(app: LaunchableApp, hit: Hit) = open(app)
+    private fun request(app: LaunchableApp, hit: Hit) {
+        if (hit.hidden) confirm = app else open(app) // SPEC 4.1: `oculta` asks for confirmation
+    }
 
     private fun open(app: LaunchableApp) {
         try {
@@ -143,6 +159,7 @@ class HomeActivity : ComponentActivity() {
             return
         }
         query = ""
+        confirm = null
     }
 
     private fun runCommand(command: String) {
