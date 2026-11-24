@@ -2,6 +2,13 @@
 
 Formato ADR corto: contexto · decisión · alternativas · consecuencias. Más reciente arriba.
 
+## ADR-006 — `reglas.json` en solo lectura desde F1
+
+- **Contexto:** desde el 2026-11-07 Bare es la pantalla de inicio diaria. Sin modos, YouShorts y las demás apps bloqueadas aparecerían al escribir. Los alias (`correo`, `wsp`) y los nombres en español de apps con etiqueta en inglés (`ajustes`, `fotos`) se necesitan a diario. La spec deja `reglas.json` para F3.
+- **Decisión:** F1 empaqueta `assets/reglas.json` con las secciones `general` y `apps` (modos del inventario aprobado y alias). Se lee con kotlinx.serialization y se ignoran las claves desconocidas. Se agrega la clave `general.modo_por_defecto` (`oculta`; SPEC 4.2: "todo lo demás"). Si nunca se cargó una versión válida, todas las apps quedan `libre` para que inicio siga siendo usable.
+- **Alternativas:** dejar todo en F3, con las apps bloqueadas visibles durante un mes; una lista fija en el código, que rompe el principio 6.
+- **Consecuencias:** F3 agrega sobre el mismo modelo la edición, la exportación e importación, la espera para relajar y `:ajustes`. En F1, `con-motivo` y `micro-app` se comportan como `libre`.
+
 ## ADR-005 — Build diario: release + compilación AOT, sin baseline profile
 
 - **Contexto:** M0 pide arranque en frío < 500 ms y `gm` → Gmail < 300 ms. El build debug tarda 2,2–2,9 s en frío porque Compose corre sin optimizar. Bare se instala por adb en un solo teléfono.
