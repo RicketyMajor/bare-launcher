@@ -11,3 +11,5 @@ Code adapted from reference projects (see `docs/referencias.md`), with project, 
 
 | File in Bare | Project | License | Upstream commit | Original path |
 |---|---|---|---|---|
+| `app/src/main/java/dev/ricketymajor/bare/search/Normalize.kt` | KISS | GPL-3.0 | `14a56e2` | `app/src/main/java/fr/neamar/kiss/normalizer/StringNormalizer.java` |
+| `app/src/main/java/dev/ricketymajor/bare/search/FuzzyScore.kt` | KISS | GPL-3.0 | `14a56e2` | `app/src/main/java/fr/neamar/kiss/utils/fuzzy/FuzzyScoreV2.java` |
