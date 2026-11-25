@@ -1,12 +1,9 @@
 package dev.ricketymajor.bare.home
 
-import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Color
 import android.os.Bundle
-import android.os.Process
-import android.os.UserHandle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
@@ -14,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -23,7 +21,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import dev.ricketymajor.bare.BareApp
-import dev.ricketymajor.bare.search.AppEntry
 import dev.ricketymajor.bare.search.Hit
 import dev.ricketymajor.bare.search.Input
 import dev.ricketymajor.bare.search.Search
@@ -32,14 +29,11 @@ import dev.ricketymajor.bare.search.parseInput
 import dev.ricketymajor.bare.search.searchApps
 import kotlinx.coroutines.delay
 
-data class LaunchableApp(val entry: AppEntry, val component: ComponentName, val user: UserHandle)
-
 class HomeActivity : ComponentActivity() {
 
     private val container by lazy { (application as BareApp).container }
     private val launcherApps by lazy { getSystemService(LauncherApps::class.java) }
 
-    private var apps by mutableStateOf(emptyList<LaunchableApp>())
     private var query by mutableStateOf("")
     private var message by mutableStateOf<String?>(null)
     private var confirm by mutableStateOf<LaunchableApp?>(null)
@@ -68,20 +62,11 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumes++
-        // ponytail: reload on every resume; Task 8 replaces this with AppCatalog + LauncherApps.Callback
-        apps = launcherApps.getActivityList(null, Process.myUserHandle())
-            .filter { it.componentName.packageName != packageName }
-            .map {
-                LaunchableApp(
-                    AppEntry(it.componentName.flattenToString(), it.componentName.packageName, it.label.toString()),
-                    it.componentName,
-                    it.user,
-                )
-            }
     }
 
     @Composable
     private fun Home() {
+        val apps by container.catalog.apps.collectAsState()
         val focus = remember { FocusRequester() }
         val focusManager = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
