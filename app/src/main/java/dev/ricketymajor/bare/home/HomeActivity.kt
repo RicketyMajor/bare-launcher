@@ -120,7 +120,7 @@ class HomeActivity : ComponentActivity() {
             lines = lines,
             footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() },
             focus = focus,
-        ) { }
+        ) { InfoBlock() }
     }
 
     private fun enter(input: Input, search: Search?, matched: List<String>, byId: Map<String, LaunchableApp>) {
