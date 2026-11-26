@@ -30,8 +30,16 @@ private val DATE = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", EsCl)
 
 fun formatDate(date: LocalDate): String = DATE.format(date)
 
-fun infoLine(alarm: String?, battery: Int): String =
-    listOfNotNull(alarm?.let { "alarma $it" }, "batería $battery%").joinToString(" · ")
+fun infoLine(nextAlarm: String?, battery: Int): String =
+    listOfNotNull(nextAlarm, "batería $battery%").joinToString(" · ")
+
+/**
+ * Android only exposes the next "alarm clock", whoever set it; HyperOS's calendar provider sets
+ * one per event reminder. Label by the app that created it (user decision 2026-11-07).
+ * ponytail: package-name heuristic, enough for the system and Google calendars.
+ */
+fun alarmText(time: String, creatorPackage: String?): String =
+    if (creatorPackage?.contains("calendar") == true) "evento $time" else "alarma $time"
 
 /** SPEC 5.2 top block: clock, Spanish date, next alarm, battery. Updated by system broadcasts only. */
 @Composable
@@ -53,7 +61,10 @@ fun InfoBlock() {
 
 private fun nextAlarm(context: Context): String? =
     context.getSystemService(AlarmManager::class.java).nextAlarmClock?.let {
-        CLOCK.format(Instant.ofEpochMilli(it.triggerTime).atZone(ZoneId.systemDefault()))
+        alarmText(
+            CLOCK.format(Instant.ofEpochMilli(it.triggerTime).atZone(ZoneId.systemDefault())),
+            it.showIntent?.creatorPackage,
+        )
     }
 
 /**
