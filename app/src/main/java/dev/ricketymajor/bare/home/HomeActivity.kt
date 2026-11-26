@@ -4,6 +4,7 @@ import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Color
 import android.os.Bundle
+import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
@@ -27,7 +28,9 @@ import dev.ricketymajor.bare.search.Search
 import dev.ricketymajor.bare.search.matchCommands
 import dev.ricketymajor.bare.search.parseInput
 import dev.ricketymajor.bare.search.searchApps
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 class HomeActivity : ComponentActivity() {
 
@@ -127,8 +130,19 @@ class HomeActivity : ComponentActivity() {
         when (input) {
             is Input.Query -> confirm?.let(::open)
                 ?: search?.hits?.firstOrNull()?.let { hit -> byId[hit.app.id]?.let { request(it, hit) } }
+                ?: saveNote(input.text)
             is Input.Command -> matched.firstOrNull()?.let(::runCommand)
-            is Input.Note -> Unit // Task 10
+            is Input.Note -> saveNote(input.text)
+        }
+    }
+
+    /** M1: unmatched text or `n <texto>` becomes a note, saved in well under 1 s. */
+    private fun saveNote(text: String) {
+        if (text.isBlank()) return
+        query = ""
+        window.decorView.performHapticFeedback(HapticFeedbackConstants.CONFIRM) // SPEC 5.1 short vibration
+        lifecycleScope.launch {
+            message = if (container.notes.save(text)) "nota guardada" else "nota guardada (sin exportar)"
         }
     }
 
@@ -143,6 +157,7 @@ class HomeActivity : ComponentActivity() {
             message = "no se pudo abrir ${app.entry.label.lowercase()}"
             return
         }
+        container.recordLaunch(app.entry.pkg)
         query = ""
         confirm = null
     }
@@ -155,6 +170,6 @@ class HomeActivity : ComponentActivity() {
     }
 
     private companion object {
-        const val HINT = "enter: abrir el primero"
+        const val HINT = "enter: abrir el primero · sin resultados: guardar como nota"
     }
 }

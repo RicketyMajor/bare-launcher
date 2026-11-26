@@ -1,12 +1,16 @@
 package dev.ricketymajor.bare
 
 import android.content.Context
+import androidx.room.Room
 import dev.ricketymajor.bare.config.Rules
 import dev.ricketymajor.bare.config.RulesLoader
 import dev.ricketymajor.bare.home.AppCatalog
+import dev.ricketymajor.bare.notes.Notes
+import dev.ricketymajor.bare.search.Launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /** Manual DI (CLAUDE.md): everything long-lived is created once, here. */
 class AppContainer(context: Context) {
@@ -19,4 +23,11 @@ class AppContainer(context: Context) {
 
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val catalog = AppCatalog(context, scope)
+
+    val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "bare.db").build()
+    val notes = Notes(db.notes())
+
+    fun recordLaunch(pkg: String) {
+        scope.launch { db.launches().insert(Launch(pkg = pkg, time = System.currentTimeMillis())) }
+    }
 }
