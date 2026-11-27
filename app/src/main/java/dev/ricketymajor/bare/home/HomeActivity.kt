@@ -22,6 +22,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import dev.ricketymajor.bare.BareApp
+import dev.ricketymajor.bare.notes.NotasActivity
 import dev.ricketymajor.bare.search.Hit
 import dev.ricketymajor.bare.search.Input
 import dev.ricketymajor.bare.search.Search
@@ -48,7 +49,7 @@ class HomeActivity : ComponentActivity() {
         Intent().setClassName(this, "dev.ricketymajor.bare.avisos.AvisosDebugActivity")
             .takeIf { it.resolveActivity(packageManager) != null }
     }
-    private val commands by lazy { listOfNotNull(debugScreen?.let { ":avisos-debug" }) }
+    private val commands by lazy { listOfNotNull(":notas", debugScreen?.let { ":avisos-debug" }) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -165,6 +166,7 @@ class HomeActivity : ComponentActivity() {
     private fun runCommand(command: String) {
         query = ""
         when (command) {
+            ":notas" -> startActivity(Intent(this, NotasActivity::class.java))
             ":avisos-debug" -> debugScreen?.let(::startActivity)
         }
     }
