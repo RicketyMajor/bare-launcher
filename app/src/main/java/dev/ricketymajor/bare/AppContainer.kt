@@ -6,6 +6,7 @@ import dev.ricketymajor.bare.config.Rules
 import dev.ricketymajor.bare.config.RulesLoader
 import dev.ricketymajor.bare.home.AppCatalog
 import dev.ricketymajor.bare.notes.Notes
+import dev.ricketymajor.bare.notes.NotesExport
 import dev.ricketymajor.bare.search.Launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -25,7 +26,7 @@ class AppContainer(context: Context) {
     val catalog = AppCatalog(context, scope)
 
     val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "bare.db").build()
-    val notes = Notes(db.notes())
+    val notes = Notes(db.notes(), NotesExport(context.contentResolver).takeIf { rules.general.exportNotes })
 
     fun recordLaunch(pkg: String) {
         scope.launch { db.launches().insert(Launch(pkg = pkg, time = System.currentTimeMillis())) }
