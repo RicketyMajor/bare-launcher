@@ -18,10 +18,13 @@ sealed interface Input {
 }
 
 /** SPEC 5.4 prefixes: `n <texto>` forces a note, `:` starts a command, anything else searches. */
-fun parseInput(raw: String): Input = when {
-    raw.startsWith("n ") -> Input.Note(raw.substring(2).trim())
-    raw.startsWith(":") -> Input.Command(raw.trim())
-    else -> Input.Query(raw.trim())
+fun parseInput(raw: String): Input {
+    val text = raw.trimStart() // Gboard may insert a space after the previous action
+    return when {
+        text.startsWith("n ") -> Input.Note(text.substring(2).trim())
+        text.startsWith(":") -> Input.Command(text.trim())
+        else -> Input.Query(text.trim())
+    }
 }
 
 fun matchCommands(text: String, commands: List<String>): List<String> = commands.filter { it.startsWith(text) }

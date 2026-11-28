@@ -119,6 +119,12 @@ class AppSearchTest {
     }
 
     @Test
+    fun leadingSpacesDontHidePrefixes() { // Gboard can insert a space after the previous action
+        assertEquals(Input.Command(":notas"), parseInput(" :notas"))
+        assertEquals(Input.Note("comprar pan"), parseInput("  n comprar pan"))
+    }
+
+    @Test
     fun commandsByPrefix() {
         val commands = listOf(":notas", ":ayuda", ":avisos-debug")
         assertEquals(listOf(":ayuda", ":avisos-debug"), matchCommands(":a", commands))
