@@ -2,6 +2,19 @@
 
 Formato ADR corto: contexto · decisión · alternativas · consecuencias. Más reciente arriba.
 
+## ADR-007 — Exportar las notas con MediaStore, reescribiendo `notas.md`
+
+- **Contexto:** M1 pide que las notas aparezcan en `Documents/Bare/notas.md`, para sincronizarlas con Syncthing o copiarlas al PC. Android 11+ limita el acceso al almacenamiento compartido.
+- **Decisión:** MediaStore (`RELATIVE_PATH = Documents/Bare/`), sin permisos. Cada cambio (guardar, marcar hecha, borrar) reescribe el archivo completo desde Room, como lista de tareas Markdown (`- [ ] 2026-11-07 14:22 · texto`), con las más recientes arriba. En el teléfono, el tipo `text/markdown` deja el nombre como `notas.md` y la escritura en modo `wt` recorta el archivo al borrar (verificado el 2026-11-07).
+- **Alternativas:**
+  - una carpeta elegida con SAF: sobrevive a una desinstalación, pero agrega un paso a la puesta en marcha;
+  - `MANAGE_EXTERNAL_STORAGE`: excesivo;
+  - solo agregar líneas al final: el modo append de MediaStore no es confiable, y el archivo no reflejaría las notas hechas ni las borradas.
+- **Consecuencias:**
+  - El archivo es un espejo de Room: una nota borrada en Bare también desaparece de `notas.md`.
+  - Tras desinstalar Bare, la instalación nueva ya no es dueña del archivo anterior y MediaStore crea `notas (1).md`.
+  - Con `exportar_notas: false` no se escribe nada.
+
 ## ADR-006 — `reglas.json` en solo lectura desde F1
 
 - **Contexto:** desde el 2026-11-07 Bare es la pantalla de inicio diaria. Sin modos, YouShorts y las demás apps bloqueadas aparecerían al escribir. Los alias (`correo`, `wsp`) y los nombres en español de apps con etiqueta en inglés (`ajustes`, `fotos`) se necesitan a diario. La spec deja `reglas.json` para F3.
