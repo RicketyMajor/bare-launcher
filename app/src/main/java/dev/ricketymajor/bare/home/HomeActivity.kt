@@ -10,6 +10,9 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.addCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,11 +21,17 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.BareApp
+import dev.ricketymajor.bare.metrics.Today
+import dev.ricketymajor.bare.metrics.hm
+import dev.ricketymajor.bare.metrics.metricsLine
 import dev.ricketymajor.bare.notes.NotasActivity
+import dev.ricketymajor.bare.ui.tui.Tui
 import dev.ricketymajor.bare.search.Hit
 import dev.ricketymajor.bare.search.Input
 import dev.ricketymajor.bare.search.Search
@@ -30,8 +39,10 @@ import dev.ricketymajor.bare.search.matchCommands
 import dev.ricketymajor.bare.search.parseInput
 import dev.ricketymajor.bare.search.searchApps
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class HomeActivity : ComponentActivity() {
 
@@ -44,6 +55,8 @@ class HomeActivity : ComponentActivity() {
     private var resets by mutableIntStateOf(0)
     private var resumes by mutableIntStateOf(0)
     private var launches by mutableStateOf(emptyMap<String, Int>())
+    private var today by mutableStateOf<Today?>(null)
+    private var usageChecked by mutableStateOf(false)
 
     /** Only the debug build has AvisosDebugActivity (src/debug). */
     private val debugScreen by lazy {
@@ -70,6 +83,10 @@ class HomeActivity : ComponentActivity() {
         lifecycleScope.launch {
             val since = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
             launches = container.db.launches().countsSince(since).associate { it.pkg to it.n }
+        }
+        lifecycleScope.launch {
+            today = withContext(Dispatchers.IO) { container.usage.today() }
+            usageChecked = true
         }
     }
 
@@ -115,7 +132,10 @@ class HomeActivity : ComponentActivity() {
                 Line("[no]") { confirm = null },
             )
             search != null -> search.hits.mapNotNull { hit ->
-                byId[hit.app.id]?.let { app -> Line(hit.app.label.lowercase()) { request(app, hit) } }
+                byId[hit.app.id]?.let { app ->
+                    val time = today?.let { "[${hm(it.perApp[hit.app.pkg] ?: 0L)}]  " }.orEmpty()
+                    Line(time + hit.app.label.lowercase()) { request(app, hit) }
+                }
             }
             else -> matched.map { command -> Line(command) { runCommand(command) } }
         }
@@ -129,7 +149,11 @@ class HomeActivity : ComponentActivity() {
             lines = lines,
             footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() },
             focus = focus,
-        ) { InfoBlock() }
+        ) {
+            InfoBlock()
+            Spacer(Modifier.height(24.dp))
+            if (usageChecked) BasicText(metricsLine(today), style = Tui.Small)
+        }
     }
 
     private fun enter(input: Input, search: Search?, matched: List<String>, byId: Map<String, LaunchableApp>) {

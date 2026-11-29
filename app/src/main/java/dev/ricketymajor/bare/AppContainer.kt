@@ -5,6 +5,7 @@ import androidx.room.Room
 import dev.ricketymajor.bare.config.Rules
 import dev.ricketymajor.bare.config.RulesLoader
 import dev.ricketymajor.bare.home.AppCatalog
+import dev.ricketymajor.bare.metrics.UsageReader
 import dev.ricketymajor.bare.notes.Notes
 import dev.ricketymajor.bare.notes.NotesExport
 import dev.ricketymajor.bare.search.Launch
@@ -27,6 +28,8 @@ class AppContainer(context: Context) {
 
     val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "bare.db").build()
     val notes = Notes(db.notes(), NotesExport(context.contentResolver).takeIf { rules.general.exportNotes })
+
+    val usage = UsageReader(context)
 
     fun recordLaunch(pkg: String) {
         scope.launch { db.launches().insert(Launch(pkg = pkg, time = System.currentTimeMillis())) }
