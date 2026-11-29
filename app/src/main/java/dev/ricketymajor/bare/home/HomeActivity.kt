@@ -152,6 +152,7 @@ class HomeActivity : ComponentActivity() {
         ) {
             InfoBlock()
             Spacer(Modifier.height(24.dp))
+            MusicLine()
             if (usageChecked) BasicText(metricsLine(today), style = Tui.Small)
         }
     }
