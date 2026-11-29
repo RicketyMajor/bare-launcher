@@ -43,6 +43,7 @@ class HomeActivity : ComponentActivity() {
     private var confirm by mutableStateOf<LaunchableApp?>(null)
     private var resets by mutableIntStateOf(0)
     private var resumes by mutableIntStateOf(0)
+    private var launches by mutableStateOf(emptyMap<String, Int>())
 
     /** Only the debug build has AvisosDebugActivity (src/debug). */
     private val debugScreen by lazy {
@@ -66,6 +67,10 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumes++
+        lifecycleScope.launch {
+            val since = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
+            launches = container.db.launches().countsSince(since).associate { it.pkg to it.n }
+        }
     }
 
     @Composable
@@ -94,8 +99,8 @@ class HomeActivity : ComponentActivity() {
 
         val input = parseInput(query)
         val byId = remember(apps) { apps.associateBy { it.entry.id } }
-        val search = remember(query, apps) {
-            (input as? Input.Query)?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, emptyMap()) }
+        val search = remember(query, apps, launches) {
+            (input as? Input.Query)?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
         }
         val matched = (input as? Input.Command)?.let { matchCommands(it.text, commands) }.orEmpty()
         LaunchedEffect(search?.autoOpen) {
