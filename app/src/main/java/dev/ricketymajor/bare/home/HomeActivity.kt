@@ -3,6 +3,7 @@ package dev.ricketymajor.bare.home
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
@@ -52,6 +53,8 @@ class HomeActivity : ComponentActivity() {
     private var query by mutableStateOf("")
     private var message by mutableStateOf<String?>(null)
     private var confirm by mutableStateOf<LaunchableApp?>(null)
+    private var menu by mutableStateOf<LaunchableApp?>(null)
+    private var help by mutableStateOf(false)
     private var resets by mutableIntStateOf(0)
     private var resumes by mutableIntStateOf(0)
     private var launches by mutableStateOf(emptyMap<String, Int>())
@@ -63,7 +66,7 @@ class HomeActivity : ComponentActivity() {
         Intent().setClassName(this, "dev.ricketymajor.bare.avisos.AvisosDebugActivity")
             .takeIf { it.resolveActivity(packageManager) != null }
     }
-    private val commands by lazy { listOfNotNull(":notas", debugScreen?.let { ":avisos-debug" }) }
+    private val commands by lazy { listOfNotNull(":notas", ":ayuda", debugScreen?.let { ":avisos-debug" }) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -100,6 +103,8 @@ class HomeActivity : ComponentActivity() {
             if (resets > 0) {
                 query = ""
                 confirm = null
+                menu = null
+                help = false
                 focusManager.clearFocus()
                 keyboard?.hide()
             }
@@ -125,16 +130,29 @@ class HomeActivity : ComponentActivity() {
         }
 
         val pending = confirm
+        val target = menu
         val lines = when {
             pending != null -> listOf(
                 Line("¿abrir ${pending.entry.label.lowercase()}?", dim = true),
                 Line("[sí]") { open(pending) },
                 Line("[no]") { confirm = null },
             )
+            target != null -> listOf(
+                Line(target.entry.label.lowercase(), dim = true),
+                Line("[info de la app]") {
+                    menu = null
+                    launcherApps.startAppDetailsActivity(target.component, target.user, null, null)
+                },
+                Line("[desinstalar]") {
+                    menu = null
+                    startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", target.entry.pkg, null)))
+                },
+            )
+            help -> HELP.map { Line(it, dim = true) }
             search != null -> search.hits.mapNotNull { hit ->
                 byId[hit.app.id]?.let { app ->
                     val time = today?.let { "[${hm(it.perApp[hit.app.pkg] ?: 0L)}]  " }.orEmpty()
-                    Line(time + hit.app.label.lowercase()) { request(app, hit) }
+                    Line(time + hit.app.label.lowercase(), onLongClick = { menu = app }) { request(app, hit) }
                 }
             }
             else -> matched.map { command -> Line(command) { runCommand(command) } }
@@ -144,6 +162,8 @@ class HomeActivity : ComponentActivity() {
             onQueryChange = {
                 query = it
                 confirm = null
+                menu = null
+                help = false
             },
             onEnter = { enter(input, search, matched, byId) },
             lines = lines,
@@ -197,11 +217,20 @@ class HomeActivity : ComponentActivity() {
         query = ""
         when (command) {
             ":notas" -> startActivity(Intent(this, NotasActivity::class.java))
+            ":ayuda" -> help = true
             ":avisos-debug" -> debugScreen?.let(::startActivity)
         }
     }
 
     private companion object {
         const val HINT = "enter: abrir el primero · sin resultados: guardar como nota"
+        val HELP = listOf(
+            "escribe para abrir una app · enter abre la primera",
+            "n <texto>  guarda una nota · sin resultados, enter también",
+            ":notas  ver notas · :ayuda  esta ayuda",
+            "mantén presionada una app: info o desinstalar",
+            "sin acceso a uso o música: corre scripts/setup-device.ps1",
+            "salida de emergencia: ajustes › apps › apps predeterminadas › pantalla de inicio, o en el pc: adb uninstall dev.ricketymajor.bare",
+        )
     }
 }
