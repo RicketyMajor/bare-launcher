@@ -36,3 +36,14 @@ Detectado por ADB el 2026-11-07. La spec suponía un Redmi Note 10 o Note 11; el
 - `targetSdk 37` en un dispositivo con SDK 34: las APIs nuevas requieren comprobaciones de `Build.VERSION`.
 
 - El parche de seguridad es de agosto de 2024, con más de dos años de antigüedad: o el modelo ya no recibe actualizaciones, o hay una pendiente sin instalar. Hay que diseñar para el SDK 34 sin contar con una actualización.
+
+## Hallazgos de la Fase 1 (2026-11-08)
+
+- **Próxima alarma.** Los recordatorios del calendario se registran como "alarm clock" (los crea `com.android.providers.calendar`), por eso inicio los muestra como `evento HH:mm`.
+  - Alarmy no tiene ninguna alarma programada: su historial en `dumpsys alarm` termina en alarmas canceladas del 2026-09-17. Todavía no se sabe si registra su próxima alarma en `AlarmManager.getNextAlarmClock()`.
+  - Para comprobarlo: programar una alarma de Alarmy y revisar "Next alarm clock information" en `dumpsys alarm`.
+- **Autoinicio tras reiniciar.**
+  - Antes del reinicio: `setup-device.ps1` había dejado `MIUIOP(10008)` en `allow` a las 18:47.
+  - Después del reinicio (00:46): aparece en `ignore`.
+  - Aun así el listener quedó vivo, probablemente porque el sistema arranca a Bare como HOME.
+  - No se sabe qué lo revirtió. Hay que revisarlo en F2, antes de probar el criterio de M2 "matar el proceso desde recientes no detiene la recepción de avisos".
