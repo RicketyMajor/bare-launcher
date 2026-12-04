@@ -2,6 +2,27 @@
 
 Formato ADR corto: contexto · decisión · alternativas · consecuencias. Más reciente arriba.
 
+## ADR-010 — Avisos en Room como única fuente de verdad, sin respaldo de Android
+
+- **Contexto:**
+  - Inicio tiene que mostrar los avisos aunque HyperOS mate el proceso.
+  - Lo visto, el contador de re-avisos y los avisos `abrir_con` (que Bare retira de la bandeja) no se pueden reconstruir desde `getActiveNotifications()`.
+  - `:avisos` muestra 7 días de historial.
+  - El manifest no declaraba `allowBackup`, así que Android respaldaba la base de datos de la app en Google Drive.
+- **Decisión:**
+  - Tabla `aviso` en Room (`AppDatabase` v2, `AutoMigration` 1 → 2), escrita solo por el listener a través de `Avisos`. Inicio y `:avisos` la observan como `Flow`.
+  - Guarda remitente y texto, porque las filas y el historial los muestran. Los resueltos se purgan a los 7 días.
+  - El `contentIntent` no se puede persistir: vive en un mapa en memoria. Al reconectar, `resync` lo reconstruye y resuelve los avisos cuya notificación desapareció mientras Bare estaba muerto.
+  - `android:allowBackup="false"`: nada del contenido sale del teléfono (principio 7).
+- **Alternativas:**
+  - Estado en memoria derivado de `activeNotifications`, con Room solo para el historial: dos fuentes de verdad que sincronizar.
+  - Solo memoria: se pierden lo visto, el historial y los avisos `abrir_con` cada vez que muere el proceso.
+  - Room sin texto: tras la muerte del proceso, las filas mostrarían "mensaje nuevo" y el historial perdería su utilidad.
+- **Consecuencias:**
+  - Las notas tampoco se respaldan en Google Drive; siguen exportándose a `Documents/Bare/notas.md` (ADR-007).
+  - El texto de los mensajes queda en el almacenamiento privado de Bare hasta 7 días. Nunca se escribe en logcat ni en `:avisos-debug`.
+  - La transferencia directa entre teléfonos de Android 12+ todavía puede copiar los datos de la app. Es un traspaso local que inicia el usuario y se acepta.
+
 ## ADR-009 — Inicio al desbloquear con `ACTION_USER_PRESENT` y "Mostrar sobre otras apps"
 
 - **Contexto:**
