@@ -14,7 +14,7 @@ Full specification (Spanish): [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Status
 
-Phase 1 — core: home, type-to-open search, notes.
+Phase 2 — notifications: alerts on the home screen, group summary, re-alerts. Phase 1 (home, type-to-open search, notes) is done.
 
 ## License
 
