@@ -2,6 +2,26 @@
 
 Formato ADR corto: contexto · decisión · alternativas · consecuencias. Más reciente arriba.
 
+## ADR-009 — Inicio al desbloquear con `ACTION_USER_PRESENT` y "Mostrar sobre otras apps"
+
+- **Contexto:**
+  - M2 pide que, al desbloquear con un alta pendiente, se vea inicio. Desde F2, solo si el alta está **sin ver** (`docs/diseno/F2.md`).
+  - Desde Android 10, una app en segundo plano no puede abrir actividades salvo que tenga una exención. Ser un `NotificationListenerService` no es una exención.
+  - HyperOS agrega su propio permiso: "mostrar ventanas emergentes mientras se ejecuta en segundo plano".
+- **Decisión:**
+  - El listener registra un receptor dinámico de `ACTION_USER_PRESENT` en `onListenerConnected` y lo des-registra en `onListenerDisconnected`.
+    - `USER_PRESENT` no se puede declarar en el manifest; el listener sí vive mientras el acceso a notificaciones está activo.
+  - Al recibirlo, si hay un alta sin ver y `mostrar_al_desbloquear` está activo, abre `HomeActivity` con `FLAG_ACTIVITY_NEW_TASK`.
+  - La exención viene de `SYSTEM_ALERT_WINDOW` (`appops set … SYSTEM_ALERT_WINDOW allow`) y del permiso de HyperOS (operación `10021`, a confirmar en el teléfono). Los dos se conceden en `setup-device.ps1`.
+- **Alternativas:**
+  - Notificación con `fullScreenIntent`: Android 14 la limita a llamadas y alarmas, y desde la pantalla de bloqueo no lleva a inicio.
+  - Servicio de accesibilidad: fuera de alcance en v1 (M6).
+  - No implementarlo y confiar solo en el re-aviso. La SPEC lo acepta como respaldo, y queda como plan B si HyperOS bloquea el inicio.
+- **Consecuencias:**
+  - Dos accesos especiales más en la puesta en marcha.
+  - Bare es la app HOME, y es posible que el sistema la exima por eso; no está verificado. Se prueba primero sin los permisos y se documenta el resultado en `DISPOSITIVO.md`.
+  - Si el inicio queda bloqueado, el receptor no hace nada, el re-aviso sigue cubriendo el caso y el criterio de M2 se cierra documentándolo.
+
 ## ADR-008 — Re-aviso con una sola alarma exacta de `AlarmManager`
 
 - **Contexto:**
