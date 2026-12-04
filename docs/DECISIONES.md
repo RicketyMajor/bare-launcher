@@ -2,6 +2,31 @@
 
 Formato ADR corto: contexto · decisión · alternativas · consecuencias. Más reciente arriba.
 
+## ADR-008 — Re-aviso con una sola alarma exacta de `AlarmManager`
+
+- **Contexto:**
+  - M2 pide re-avisar un alta sin ver a los 10, 30 y 70 min (`docs/diseno/F2.md`), con ±2 min de precisión y respetando el silencio de 23:00–07:30.
+  - El re-aviso hace falta justo cuando la pantalla está apagada y el teléfono entra en Doze.
+  - La SPEC §8 deja abierta la elección entre `AlarmManager` sin alarmas exactas y un temporizador dentro del listener.
+  - El teléfono tiene Android 14 (SDK 34) y Bare se instala por adb, no por Play Store.
+- **Decisión:**
+  - Una sola alarma `RTC_WAKEUP` programada en el próximo vencimiento entre todos los alta sin ver (`Realert.nextAt`).
+    - Cuando suena, `RealertReceiver` publica una notificación con todo lo vencido, avanza el paso de cada aviso incluido y reprograma.
+    - Cada evento que cambia los avisos (llega, se ve, se retira) reprograma.
+  - Con `canScheduleExactAlarms()` se usa `setExactAndAllowWhileIdle`; si no, `setAndAllowWhileIdle`.
+  - Permiso `USE_EXACT_ALARM`: Android 13+ lo concede al instalar. Play Store restringe su uso a apps de alarma y calendario, pero Bare no se distribuye ahí.
+  - Sin receptor de `BOOT_COMPLETED`: tras un reinicio, el sistema vuelve a conectar el listener y `onListenerConnected` reprograma desde Room.
+- **Alternativas:**
+  - `setAndAllowWhileIdle` solo, sin permiso: en Doze las alarmas inexactas se agrupan en ventanas de mantenimiento y se pueden atrasar mucho más que ±2 min;
+  - `SCHEDULE_EXACT_ALARM`: en Android 14 viene denegado y hay que concederlo a mano o con `appops`, un paso más en la puesta en marcha;
+  - un temporizador (coroutine o `Handler`) en el proceso del listener: con la CPU dormida no despierta;
+  - WorkManager: inexacto, y su programación mínima no garantiza los minutos;
+  - una alarma por aviso: varias vibraciones seguidas cuando llegan avisos cercanos, y más estado que limpiar.
+- **Consecuencias:**
+  - Los avisos cercanos se agrupan en una sola vibración, y un aviso puede re-avisarse un poco antes de su paso exacto (nunca después).
+  - Si Bare se distribuyera por Play Store algún día, habría que cambiar a `SCHEDULE_EXACT_ALARM`.
+  - Si HyperOS atrasa igual las alarmas de Bare, la siguiente palanca es `dumpsys deviceidle whitelist +dev.ricketymajor.bare` en `setup-device.ps1` (SPEC 9.2).
+
 ## ADR-007 — Exportar las notas con MediaStore, reescribiendo `notas.md`
 
 - **Contexto:** M1 pide que las notas aparezcan en `Documents/Bare/notas.md`, para sincronizarlas con Syncthing o copiarlas al PC. Android 11+ limita el acceso al almacenamiento compartido.
