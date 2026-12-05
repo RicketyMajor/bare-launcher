@@ -714,16 +714,16 @@ Las micro-apps (F4) van antes del filtro (F5): el filtro bloquea instagram.com y
 |---|---|---|
 | D1 | Nombre | **Resuelta: Bare** |
 | D2 | ¿YouTube bloqueado en el teléfono? | **Resuelta:** bloqueado en todo el sistema; solo existe la micro-app sin feed ni Shorts (M4.3) |
-| D3 | ¿Se pueden abrir publicaciones y reels individuales que otros comparten por mensaje? | [Sí, sin sugerencias ni "más contenido"] |
-| D4 | Perfil de Instagram permitido (perfil + historias) | [Pendiente: el @ de la novia del usuario; vacío hasta entonces] |
-| D5 | ¿Cómo obtener las notificaciones de Instagram? | **Resuelta en principio:** app oficial `bloqueada` + avisos que abren la micro-app. Plan B: FeurStagram si la evasión es frecuente o las notificaciones fallan |
+| D3 | ¿Se pueden abrir publicaciones y reels individuales que otros comparten por mensaje? | **Resuelta (8 nov):** sí, sin sugerencias ni "más contenido" |
+| D4 | Perfil de Instagram permitido (perfil + historias) | **Resuelta (8 nov):** el usuario lo agrega en el teléfono (`:ajustes`, desde F3); el @ nunca va al repo. Vacío en el `reglas.json` empaquetado |
+| D5 | ¿Cómo obtener las notificaciones de Instagram? | **Resuelta (8 nov):** micro-app WebView + app oficial `bloqueada` solo para notificaciones (ya instalada desde el 8 nov). Plan B: FeurStagram si la evasión es frecuente o las notificaciones fallan |
 | D6 | ¿El teclado se abre solo al volver a inicio? | [No] |
 | D7 | Espera para relajar reglas | [10 min] |
 | D8 | Espera en la pantalla de motivo | [5 s] |
 | D9 | Escribir el nombre de un contacto muestra "llamar / escribir" (requiere `READ_CONTACTS`) | [Fase 6, opcional] |
-| D10 | YouTube: ¿suscripciones locales sin cuenta, o una alternativa con cuenta (ReVanced)? | [Locales, importadas de Takeout] |
-| D11 | Shorts que llegan por enlace | [Bloqueados; alternativa: abrirlos como video normal] |
-| D12 | ¿La micro-app de YouTube pide motivo al abrirla? | [No; su inicio ya es un buscador] |
+| D10 | YouTube: ¿suscripciones locales sin cuenta, o una alternativa con cuenta (ReVanced)? | **Resuelta (8 nov):** locales, importadas de Takeout. La app oficial se desinstala al cerrar F4 |
+| D11 | Shorts que llegan por enlace | **Resuelta (8 nov):** bloqueados |
+| D12 | ¿La micro-app de YouTube pide motivo al abrirla? | **Resuelta (8 nov):** no; comentarios ocultos por defecto |
 
 ---
 
