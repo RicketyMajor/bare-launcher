@@ -1,6 +1,6 @@
 # Bare — Launcher utilitario minimalista para Android
 
-> Especificación para construir con Claude Code · v0.2 · 7 nov 2026
+> Especificación para construir con Claude Code · v0.3 · 8 nov 2026 (v0.3: atajos y apps fijas en inicio; detalle de M2 en `docs/diseno/F2.md`)
 > Proyecto hermano: **Spindle** (reproductor de música local, documento aparte). Son apps independientes: comparten lenguaje visual y se integran solo mediante APIs estándar de Android.
 
 ---
@@ -122,12 +122,24 @@ Basada en lo que el usuario declaró. Se confirma en la Fase 0 con la lista real
 
   sin avisos
 
+  whatsapp
+  gmail
+  reloj
+  spotify
+  banco de chile
+
   ▶ radiohead — nude                2:31/4:15
 
   hoy: 14 desbloqueos · 52 min
 
+  [ teléfono ]  [ cámara ]  [ qr ]
+
   > _
 ```
+
+- **Apps fijas:** una lista fija elegida por el usuario (`inicio.fijas`), nunca ordenada por uso, para que en una emergencia cada app esté siempre en el mismo lugar. Con avisos pendientes, ceden su espacio al bloque de avisos.
+- **Atajos:** una fila fija sobre la entrada (`inicio.atajos`). `teléfono` abre el marcador para marcar; `cámara` y `qr` abren esas apps. Se ven siempre, también con avisos.
+- Mientras se escribe, las fijas y los atajos se ocultan.
 
 ### 5.3 Inicio con avisos pendientes
 
@@ -464,6 +476,15 @@ Ejemplo (los IDs de paquete y canales se verifican en la Fase 0):
     "teclado_automatico": false,
     "abrir_con_coincidencia_unica": true,
     "exportar_notas": true
+  },
+  "inicio": {
+    "fijas": ["com.whatsapp", "com.google.android.gm", "com.android.deskclock",
+              "com.spotify.music", "cl.bancochile.mi_banco"],
+    "atajos": [
+      { "etiqueta": "teléfono", "abrir": "marcar" },
+      { "etiqueta": "cámara",   "abrir": "com.android.camera" },
+      { "etiqueta": "qr",       "abrir": "com.gamma.scan" }
+    ]
   },
   "apps": {
     "com.google.android.gm":      { "modo": "libre", "alias": ["correo", "mail"] },
