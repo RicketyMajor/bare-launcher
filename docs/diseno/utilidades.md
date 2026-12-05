@@ -1,0 +1,117 @@
+# Diseño del bloque Utilidades
+
+> 2026-11-08 · Aprobado por el usuario · Va **después de F2** y antes de F3 · Spec: `docs/SPEC.md` §5.4, D9
+
+## Contexto
+
+- El usuario pidió estas utilidades en la sesión 4, dentro del bloque "diseño y utilidad". No están en la SPEC, salvo los contactos (D9, previstos para F6 como opcionales).
+- Las apps fijas y los atajos de ese mismo bloque se adelantaron a F2 (`docs/diseno/F2.md`).
+- Lo visual de inicio queda como está. Las fricciones diarias se reevalúan cuando todo lo de la sesión 4 esté instalado.
+
+## Alcance
+
+| # | Utilidad | Resumen |
+|---|---|---|
+| U1 | Calculadora en la entrada | `12*1,19` muestra `= 14,28` |
+| U2 | Comandos de sistema | `:linterna`, `:temporizador N`, `:alarma HH:MM`, `:wifi`, `:bluetooth`, `:datos` |
+| U3 | Contactos (D9) | Escribir un nombre muestra el contacto, con `[llamar] [whatsapp]` |
+| U4 | Próximo evento | La línea de info muestra el próximo evento del calendario |
+
+**No incluye:**
+- encender wifi, bluetooth o datos directamente: desde Android 10 una app no puede hacerlo, así que se abren los paneles del sistema;
+- alarmas de Alarmy: Alarmy no recibe alarmas desde otras apps, y `:alarma` usa el Reloj del sistema.
+
+## U1 — Calculadora
+
+- **Se activa** sola cuando lo escrito tiene solo dígitos, operadores, paréntesis, espacios y coma o punto, con al menos un dígito y un operador. Un nombre de app nunca tiene esa forma.
+- **Operadores:**
+  - `+ - * / ^ ( )`;
+  - `%` es porcentaje: `x%` = `x/100`, así que `200*19%` = 38;
+  - menos unario.
+- **Números:** se acepta coma o punto decimal. El resultado se muestra con coma, con hasta 10 cifras significativas y sin ceros sobrantes.
+- **Pantalla:** una línea `= 14,28` (20 sp, blanco) arriba de los resultados. El pie cambia a `enter: copiar resultado`.
+- **Enter** copia el resultado al portapapeles y muestra `copiado` por 2 s.
+- **Expresión inválida o incompleta** (`12*`, `(3`, división por cero): no hay línea de resultado, y Enter no hace nada. Un texto con forma de cálculo nunca se guarda como nota.
+- **Unidad:** `search/Calc.kt`, un parser de descenso recursivo con una función pura `evaluate(texto) → Double?`. No se agregan dependencias.
+
+## U2 — Comandos de sistema
+
+| Comando | Acción | Mensaje (2 s) |
+|---|---|---|
+| `:linterna` | Alterna la linterna (`CameraManager.setTorchMode`; el estado se lee con `TorchCallback`). Sin permisos | `linterna encendida` / `linterna apagada` |
+| `:temporizador N` | `AlarmClock.ACTION_SET_TIMER` con `EXTRA_LENGTH = N·60` y `EXTRA_SKIP_UI` | `temporizador de N min` |
+| `:alarma HH:MM` | `AlarmClock.ACTION_SET_ALARM` con `EXTRA_HOUR`, `EXTRA_MINUTES` y `EXTRA_SKIP_UI` | `alarma HH:MM` |
+| `:wifi` | `Settings.Panel.ACTION_WIFI` | — |
+| `:datos` | `Settings.Panel.ACTION_INTERNET_CONNECTIVITY` | — |
+| `:bluetooth` | `Settings.ACTION_BLUETOOTH_SETTINGS` (no hay panel) | — |
+
+- Los comandos aparecen en la lista de `:` y en `:ayuda`.
+- Si el argumento es inválido (`:temporizador`, `:alarma 25:00`), se muestra el uso en gris: `uso: :temporizador <minutos>`.
+- Permiso nuevo: `com.android.alarm.permission.SET_ALARM`, que es normal y se concede al instalar.
+- A verificar en el teléfono: que el Reloj de HyperOS (`com.android.deskclock`) acepte `SET_TIMER` y `SET_ALARM` sin abrir su interfaz.
+
+## U3 — Contactos (D9)
+
+- **Datos:**
+  - nombre y números de `ContactsContract`, solo de los contactos con teléfono;
+  - se cargan en memoria al iniciar y se refrescan con un `ContentObserver`, sin sondeo;
+  - nunca se escriben en Room ni en logs.
+- **Búsqueda:** la misma normalización y el mismo prefijo de palabra que las apps (`search/`).
+  - Los contactos van debajo de las apps, como máximo 3, con el formato `mamá · contacto`.
+  - Un contacto nunca se abre solo.
+- **Acciones:** tocar el contacto, o Enter cuando es lo único que coincide, despliega en línea:
+  - `[llamar]`: `ACTION_DIAL` con el número, sin el permiso `CALL_PHONE`; queda a un toque de llamar;
+  - `[whatsapp]`: `https://wa.me/<número>` con `setPackage("com.whatsapp")`. El número va en formato E.164 (`PhoneNumberUtils.formatNumberToE164(n, "CL")`). Solo aparece si WhatsApp está instalado.
+  - Si el contacto tiene varios números, se usa el principal o, si no hay, el primer número móvil.
+- **Nota para F3:** abrir WhatsApp desde `[whatsapp]` ya es un motivo explícito ("escribirle a alguien"), así que no pasa por la pantalla de motivo.
+
+## U4 — Próximo evento
+
+- **Fuente:** `CalendarContract.Instances` en `[ahora, ahora + 24 h]`, de los calendarios visibles, sin los eventos de día completo. Se toma el primero que no ha empezado.
+- **Línea de info:**
+  - `21:20 cálculo ii · alarma 07:30 · batería 64%`;
+  - si es mañana, `mañana 09:00 …`;
+  - el título se recorta para que la línea quepa.
+- **Próxima alarma:** cuando la "próxima alarma" la creó el calendario (`creatorPackage` con "calendar", ver `alarmText` en `home/InfoLine.kt`), se oculta, porque el evento ya tiene su lugar. `alarma` queda solo para alarmas reales.
+- **Actualización:**
+  - un `ContentObserver` sobre `CalendarContract.CONTENT_URI`;
+  - además, se vuelve a consultar en el `ACTION_TIME_TICK` que ya existe, pero solo cuando pasa la hora del evento mostrado.
+- **Línea compacta** (con avisos): `02:22 · 21:20 cálculo… · 64%`.
+
+## Permisos
+
+| Permiso | Tipo | Cuándo se pide |
+|---|---|---|
+| `READ_CONTACTS` | En tiempo de ejecución | Junto con `POST_NOTIFICATIONS` (F2), la primera vez que se abre inicio |
+| `READ_CALENDAR` | En tiempo de ejecución | Igual |
+| `SET_ALARM` | Normal | Al instalar |
+
+Si se niega uno, esa utilidad simplemente no aparece: sin contactos en los resultados, o sin evento en la línea de info. `:ayuda` explica cómo concederlo.
+
+## Pruebas
+
+- **`Calc`:**
+  - precedencia, paréntesis, menos unario, `%` y `^`;
+  - coma y punto decimal;
+  - formato del resultado;
+  - expresiones inválidas → `null`;
+  - detección de "parece cálculo".
+- **Comandos con argumentos:** parseo de `:temporizador N` y `:alarma HH:MM`, incluidos los inválidos.
+- **Contactos:** búsqueda por prefijo con contactos de prueba y número E.164.
+- **Próximo evento:** formato de la línea (hoy, mañana, recorte) y que se oculte la alarma creada por el calendario.
+
+En el teléfono: cada comando, un contacto real con `llamar` y `whatsapp`, y un evento del calendario.
+
+## Orden de entrega
+
+Un commit por hito. 📲 = se instala.
+
+1. Este diseño.
+2. `Calc` con tests.
+3. Calculadora en la entrada.
+4. Comandos con argumentos: parseo y tests.
+5. 📲 `:linterna`, `:temporizador`, `:alarma`, `:wifi`, `:bluetooth`, `:datos`.
+6. Lectura de contactos y búsqueda, con tests.
+7. 📲 Contactos en los resultados, con `[llamar] [whatsapp]`.
+8. Próximo evento: consulta y formato, con tests.
+9. 📲 Próximo evento en la línea de info y verificación.
