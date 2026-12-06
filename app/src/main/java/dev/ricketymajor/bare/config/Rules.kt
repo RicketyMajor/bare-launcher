@@ -9,6 +9,7 @@ import kotlinx.serialization.json.Json
 data class Rules(
     val version: Int,
     val general: General = General(),
+    @SerialName("inicio") val home: Home = Home(),
     val apps: Map<String, AppRule> = emptyMap(),
 ) {
     fun modeOf(pkg: String): Mode = apps[pkg]?.mode ?: general.defaultMode
@@ -23,6 +24,21 @@ data class General(
     /** SPEC 4.2: apps not listed are `oculta`. */
     @SerialName("modo_por_defecto") val defaultMode: Mode = Mode.HIDDEN,
 )
+
+/** SPEC 5.2 (v0.3): pinned apps never move (emergencies); the shortcut row is always there. */
+@Serializable
+data class Home(
+    @SerialName("fijas") val pinned: List<String> = emptyList(),
+    @SerialName("atajos") val shortcuts: List<Shortcut> = emptyList(),
+)
+
+/** [open] is a package name, or [DIAL] for the dial pad. */
+@Serializable
+data class Shortcut(@SerialName("etiqueta") val label: String, @SerialName("abrir") val open: String) {
+    companion object {
+        const val DIAL = "marcar"
+    }
+}
 
 @Serializable
 data class AppRule(

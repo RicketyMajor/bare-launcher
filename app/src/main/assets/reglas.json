@@ -1,10 +1,19 @@
 {
-  "version": 1,
+  "version": 2,
   "general": {
     "teclado_automatico": false,
     "abrir_con_coincidencia_unica": true,
     "exportar_notas": true,
     "modo_por_defecto": "oculta"
+  },
+  "inicio": {
+    "fijas": ["com.whatsapp", "com.google.android.gm", "com.android.deskclock",
+              "com.spotify.music", "cl.bancochile.mi_banco"],
+    "atajos": [
+      { "etiqueta": "teléfono", "abrir": "marcar" },
+      { "etiqueta": "cámara", "abrir": "com.android.camera" },
+      { "etiqueta": "qr", "abrir": "com.gamma.scan" }
+    ]
   },
   "apps": {
     "com.google.android.dialer": { "modo": "libre", "alias": ["telefono", "llamar"] },

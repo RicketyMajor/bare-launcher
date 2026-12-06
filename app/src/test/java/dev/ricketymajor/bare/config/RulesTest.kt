@@ -50,4 +50,20 @@ class RulesTest {
 
     @Test
     fun fallbackKeepsHomeUsable() = assertEquals(Mode.FREE, RulesLoader.FALLBACK.modeOf("any.app"))
+
+    @Test
+    fun bundledHomeSection() {
+        val home = RulesLoader.parseOrKeep(bundled, RulesLoader.FALLBACK).rules.home
+        assertEquals(
+            listOf("com.whatsapp", "com.google.android.gm", "com.android.deskclock", "com.spotify.music", "cl.bancochile.mi_banco"),
+            home.pinned,
+        )
+        assertEquals(listOf("teléfono", "cámara", "qr"), home.shortcuts.map { it.label })
+        assertEquals(Shortcut.DIAL, home.shortcuts.first().open)
+        assertEquals("com.gamma.scan", home.shortcuts.last().open)
+    }
+
+    @Test
+    fun homeSectionIsOptional() =
+        assertEquals(Home(), RulesLoader.parseOrKeep("""{"version":1}""", RulesLoader.FALLBACK).rules.home)
 }
