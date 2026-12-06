@@ -42,6 +42,7 @@ fun HomeScreen(
     lines: List<Line>,
     footer: String?,
     focus: FocusRequester,
+    bottom: @Composable () -> Unit = {},
     top: @Composable () -> Unit,
 ) {
     Column(
@@ -63,6 +64,7 @@ fun HomeScreen(
             )
         }
         footer?.let { BasicText(it, Modifier.padding(vertical = 8.dp), style = Tui.Small) }
+        bottom()
         Row(Modifier.heightIn(min = Tui.MinTouch), verticalAlignment = Alignment.CenterVertically) {
             BasicText("> ", style = Tui.Item)
             BasicTextField(

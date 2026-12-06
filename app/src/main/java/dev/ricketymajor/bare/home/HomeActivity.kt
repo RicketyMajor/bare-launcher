@@ -1,5 +1,6 @@
 package dev.ricketymajor.bare.home
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Color
@@ -28,11 +29,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.BareApp
+import dev.ricketymajor.bare.config.Shortcut
 import dev.ricketymajor.bare.metrics.Today
 import dev.ricketymajor.bare.metrics.hm
 import dev.ricketymajor.bare.metrics.metricsLine
 import dev.ricketymajor.bare.notes.NotasActivity
 import dev.ricketymajor.bare.ui.tui.Tui
+import dev.ricketymajor.bare.ui.tui.TuiItem
 import dev.ricketymajor.bare.search.Hit
 import dev.ricketymajor.bare.search.Input
 import dev.ricketymajor.bare.search.Search
@@ -121,6 +124,8 @@ class HomeActivity : ComponentActivity() {
 
         val input = parseInput(query)
         val byId = remember(apps) { apps.associateBy { it.entry.id } }
+        val byPkg = remember(apps) { apps.distinctBy { it.entry.pkg }.associateBy { it.entry.pkg } }
+        val typing = query.isNotBlank() || confirm != null || menu != null || help
         val search = remember(query, apps, launches) {
             (input as? Input.Query)?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
         }
@@ -169,9 +174,21 @@ class HomeActivity : ComponentActivity() {
             lines = lines,
             footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() },
             focus = focus,
+            bottom = {
+                if (!typing) {
+                    val shortcuts = container.rules.home.shortcuts.filter { it.open == Shortcut.DIAL || it.open in byPkg }
+                    ShortcutRow(shortcuts) { s -> if (s.open == Shortcut.DIAL) dial() else byPkg[s.open]?.let(::open) }
+                }
+            },
         ) {
             InfoBlock()
             Spacer(Modifier.height(24.dp))
+            if (!typing) {
+                container.rules.home.pinned.mapNotNull(byPkg::get).forEach { app ->
+                    TuiItem(app.entry.label.lowercase(), onLongClick = { menu = app }) { open(app) }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
             MusicLine()
             if (usageChecked) BasicText(metricsLine(today), style = Tui.Small)
         }
@@ -211,6 +228,15 @@ class HomeActivity : ComponentActivity() {
         container.recordLaunch(app.entry.pkg)
         query = ""
         confirm = null
+    }
+
+    /** Shortcut `teléfono`: the dial pad, fastest in an emergency (design F2). */
+    private fun dial() {
+        try {
+            startActivity(Intent(Intent.ACTION_DIAL))
+        } catch (e: ActivityNotFoundException) {
+            message = "no se pudo abrir el marcador"
+        }
     }
 
     private fun runCommand(command: String) {
