@@ -44,8 +44,29 @@ class RulesTest {
 
     @Test
     fun unknownKeysAreIgnored() {
-        val loaded = RulesLoader.parseOrKeep("""{"version":2,"avisos":{"reglas":[]},"apps":{}}""", RulesLoader.FALLBACK)
+        val loaded = RulesLoader.parseOrKeep("""{"version":2,"filtro_web":{"activo":true},"apps":{}}""", RulesLoader.FALLBACK)
         assertNull(loaded.error)
+    }
+
+    @Test
+    fun bundledAvisosSection() {
+        val avisos = RulesLoader.parseOrKeep(bundled, RulesLoader.FALLBACK).rules.avisos
+        assertEquals(10, avisos.rules.size)
+        val first = avisos.rules.first()
+        assertEquals(Match(category = "missed_call"), first.match)
+        assertEquals(Priority.HIGH, first.priority)
+        assertEquals("llamadas", first.label)
+        assertEquals("microapp:instagram", avisos.rules.single { it.openWith != null }.openWith)
+        assertEquals(Priority.NORMAL, avisos.defaultPriority)
+        assertEquals(listOf(10, 20, 40), avisos.realert.minutes)
+        assertEquals("23:00-07:30", avisos.realert.quiet)
+        assertTrue(avisos.showOnUnlock)
+    }
+
+    @Test
+    fun unknownPriorityIsAnError() {
+        val text = """{"version":2,"avisos":{"reglas":[{"si":{"paquete":"a"},"prioridad":"urgente"}]}}"""
+        assertNotNull(RulesLoader.parseOrKeep(text, RulesLoader.FALLBACK).error)
     }
 
     @Test

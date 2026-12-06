@@ -10,6 +10,7 @@ data class Rules(
     val version: Int,
     val general: General = General(),
     @SerialName("inicio") val home: Home = Home(),
+    @SerialName("avisos") val avisos: AvisosRules = AvisosRules(),
     val apps: Map<String, AppRule> = emptyMap(),
 ) {
     fun modeOf(pkg: String): Mode = apps[pkg]?.mode ?: general.defaultMode
@@ -39,6 +40,49 @@ data class Shortcut(@SerialName("etiqueta") val label: String, @SerialName("abri
         const val DIAL = "marcar"
     }
 }
+
+/** SPEC §7 `avisos`, as changed by design F2: `reaviso.minutos` is the interval list, no `limpiar_bandeja_sistema`. */
+@Serializable
+data class AvisosRules(
+    @SerialName("reglas") val rules: List<AvisoRule> = emptyList(),
+    @SerialName("prioridad_por_defecto") val defaultPriority: Priority = Priority.NORMAL,
+    @SerialName("reaviso") val realert: RealertRules = RealertRules(),
+    @SerialName("mostrar_al_desbloquear") val showOnUnlock: Boolean = true,
+)
+
+/** Evaluated in order; the first match wins (SPEC §7). */
+@Serializable
+data class AvisoRule(
+    @SerialName("si") val match: Match,
+    @SerialName("prioridad") val priority: Priority,
+    @SerialName("abrir_con") val openWith: String? = null,
+    /** Header on home instead of the app name, e.g. `llamadas` for every missed-call poster. */
+    @SerialName("etiqueta") val label: String? = null,
+)
+
+/** Null fields match anything. Never the exact channelId: WhatsApp/Telegram suffixes change (SPEC §11). */
+@Serializable
+data class Match(
+    @SerialName("paquete") val pkg: String? = null,
+    @SerialName("categoria") val category: String? = null,
+    @SerialName("es_grupo") val group: Boolean? = null,
+)
+
+/** Declaration order is the display order on home. */
+@Serializable
+enum class Priority {
+    @SerialName("alta") HIGH,
+    @SerialName("normal") NORMAL,
+    @SerialName("resumen") SUMMARY,
+    @SerialName("ignorar") IGNORE,
+}
+
+/** Steps after the last message: 10, then 20, then 40 more minutes (design F2). Quiet `HH:mm-HH:mm`. */
+@Serializable
+data class RealertRules(
+    @SerialName("minutos") val minutes: List<Int> = listOf(10, 20, 40),
+    @SerialName("silencio") val quiet: String = "23:00-07:30",
+)
 
 @Serializable
 data class AppRule(

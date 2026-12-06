@@ -15,6 +15,24 @@
       { "etiqueta": "qr", "abrir": "com.gamma.scan" }
     ]
   },
+  "avisos": {
+    "reglas": [
+      { "si": { "categoria": "missed_call" }, "prioridad": "alta", "etiqueta": "llamadas" },
+      { "si": { "paquete": "com.google.android.apps.messaging" }, "prioridad": "alta", "etiqueta": "sms" },
+      { "si": { "paquete": "com.google.android.gm" }, "prioridad": "alta" },
+      { "si": { "paquete": "com.instructure.candroid" }, "prioridad": "alta" },
+      { "si": { "paquete": "com.whatsapp", "es_grupo": false }, "prioridad": "alta" },
+      { "si": { "paquete": "com.whatsapp", "es_grupo": true }, "prioridad": "resumen" },
+      { "si": { "paquete": "org.telegram.messenger", "es_grupo": false }, "prioridad": "alta" },
+      { "si": { "paquete": "org.telegram.messenger", "es_grupo": true }, "prioridad": "resumen" },
+      { "si": { "paquete": "com.instagram.android", "categoria": "msg" }, "prioridad": "alta",
+        "abrir_con": "microapp:instagram" },
+      { "si": { "paquete": "com.instagram.android" }, "prioridad": "ignorar" }
+    ],
+    "prioridad_por_defecto": "normal",
+    "reaviso": { "minutos": [10, 20, 40], "silencio": "23:00-07:30" },
+    "mostrar_al_desbloquear": true
+  },
   "apps": {
     "com.google.android.dialer": { "modo": "libre", "alias": ["telefono", "llamar"] },
     "com.google.android.apps.messaging": { "modo": "libre", "alias": ["mensajes", "sms"] },
