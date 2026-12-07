@@ -18,6 +18,7 @@ data class AvisoEvent(
     val ongoing: Boolean,
     val importance: Int,
     val template: String?,
+    val messages: Int,
     val extrasKeys: List<String>,
 )
 
@@ -47,6 +48,7 @@ class AvisosService : NotificationListenerService() {
             ongoing = sbn.isOngoing,
             importance = ranking.channel?.importance ?: -1,
             template = n.extras.getString(Notification.EXTRA_TEMPLATE)?.substringAfter('$'),
+            messages = messagesOf(n)?.size ?: 0,
             extrasKeys = n.extras.keySet().sorted(),
         )
         events.update { (listOf(event) + it).take(MAX_EVENTS) }

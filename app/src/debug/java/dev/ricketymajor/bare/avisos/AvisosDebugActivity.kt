@@ -59,7 +59,7 @@ class AvisosDebugActivity : ComponentActivity() {
                         """
                         |  ch   ${e.channel} · imp ${e.importance}
                         |  cat  ${e.category} · grupo ${e.groupConversation.si()} · conv ${e.conversation.si()} · curso ${e.ongoing.si()}
-                        |  tpl  ${e.template}
+                        |  tpl  ${e.template} · msgs ${e.messages}
                         |  keys ${e.extrasKeys.joinToString { it.removePrefix("android.") }}
                         """.trimMargin(),
                         style = dim,
