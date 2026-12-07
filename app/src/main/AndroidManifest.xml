@@ -18,7 +18,8 @@
         android:name=".BareApp"
         android:label="bare"
         android:theme="@style/Theme.Bare"
-        android:supportsRtl="true">
+        android:supportsRtl="true"
+        android:allowBackup="false">
 
         <activity
             android:name=".home.HomeActivity"
