@@ -2,6 +2,7 @@ package dev.ricketymajor.bare
 
 import android.content.Context
 import androidx.room.Room
+import dev.ricketymajor.bare.avisos.Avisos
 import dev.ricketymajor.bare.config.Rules
 import dev.ricketymajor.bare.config.RulesLoader
 import dev.ricketymajor.bare.home.AppCatalog
@@ -27,6 +28,7 @@ class AppContainer(context: Context) {
     val catalog = AppCatalog(context, scope)
 
     val db: AppDatabase = Room.databaseBuilder(context, AppDatabase::class.java, "bare.db").build()
+    val avisos = Avisos(db.avisos(), rules.avisos, context.packageName, scope)
     val notes = Notes(db.notes(), NotesExport(context.contentResolver).takeIf { rules.general.exportNotes })
 
     val usage = UsageReader(context)

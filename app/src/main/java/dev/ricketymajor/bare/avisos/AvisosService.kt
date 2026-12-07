@@ -3,6 +3,7 @@ package dev.ricketymajor.bare.avisos
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import dev.ricketymajor.bare.BareApp
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -24,15 +25,29 @@ data class AvisoEvent(
 
 class AvisosService : NotificationListenerService() {
 
+    private val avisos by lazy { (application as BareApp).container.avisos }
+
     override fun onListenerConnected() {
-        activeNotifications?.forEach { record(it, currentRanking, '=') }
+        avisos.service = this
+        val ranking = currentRanking
+        val active = activeNotifications.orEmpty()
+        active.forEach { record(it, ranking, '=') }
+        avisos.resync(active.map { factsOf(it, ranking) to it.notification.contentIntent })
     }
 
-    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) =
-        record(sbn, rankingMap, '+')
+    override fun onListenerDisconnected() {
+        avisos.service = null
+    }
 
-    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap) =
+    override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {
+        record(sbn, rankingMap, '+')
+        avisos.posted(factsOf(sbn, rankingMap), sbn.notification.contentIntent)
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
         record(sbn, rankingMap, '-')
+        avisos.removed(sbn.key, reason)
+    }
 
     private fun record(sbn: StatusBarNotification, rankingMap: RankingMap, kind: Char) {
         val ranking = Ranking().also { rankingMap.getRanking(sbn.key, it) }
@@ -57,7 +72,7 @@ class AvisosService : NotificationListenerService() {
     companion object {
         private const val MAX_EVENTS = 100
 
-        // ponytail: in-memory metadata log for :avisos-debug; F2 replaces it with the Room `aviso` table
+        // ponytail: in-memory metadata log for :avisos-debug only; alerts themselves live in Room (ADR-010)
         val events = MutableStateFlow(emptyList<AvisoEvent>())
 
         // Conversation channel ids embed the shortcut id, often a phone number.

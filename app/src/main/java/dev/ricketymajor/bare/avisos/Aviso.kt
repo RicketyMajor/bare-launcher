@@ -74,3 +74,42 @@ interface AvisoDao {
     @Query("DELETE FROM aviso WHERE resolvedAt IS NOT NULL AND resolvedAt < :before")
     suspend fun purge(before: Long)
 }
+
+fun newAviso(f: Facts, c: Classification, now: Long) = Aviso(
+    notifKey = f.key,
+    pkg = f.pkg,
+    priority = c.priority,
+    label = c.label,
+    conversation = f.conversation,
+    sender = f.sender,
+    text = f.text,
+    openWith = c.openWith,
+    category = f.category,
+    arrived = now,
+    last = f.time.takeIf { it in 1..now } ?: now, // apps that set `when` = 0 or in the future
+    messages = f.messages,
+)
+
+/** A repost of a pending alert. A newer message restarts the cycle (design F2); a silent update doesn't. */
+fun merge(old: Aviso, f: Facts, c: Classification): Aviso {
+    val newer = f.time > old.last
+    return old.copy(
+        priority = c.priority,
+        label = c.label,
+        openWith = c.openWith,
+        conversation = f.conversation,
+        sender = f.sender,
+        text = f.text,
+        messages = f.messages,
+        last = if (newer) f.time else old.last,
+        seenAt = if (newer) null else old.seenAt,
+        steps = if (newer) 0 else old.steps,
+    )
+}
+
+/**
+ * Two posters may announce one missed call (dialer + HyperOS Telecom, `canales-notificacion.md`): keep the first.
+ * ponytail: 60 s window by package; assumption until a real sample, then tighten or drop.
+ */
+fun isDuplicateCall(f: Facts, pending: List<Aviso>, now: Long) =
+    f.category == MISSED_CALL && pending.any { it.category == MISSED_CALL && it.pkg != f.pkg && now - it.arrived < 60_000 }

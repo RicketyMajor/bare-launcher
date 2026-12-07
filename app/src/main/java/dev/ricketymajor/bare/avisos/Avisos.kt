@@ -1,0 +1,99 @@
+package dev.ricketymajor.bare.avisos
+
+import android.app.PendingIntent
+import android.service.notification.NotificationListenerService
+import android.util.Log
+import dev.ricketymajor.bare.config.AvisosRules
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
+
+/**
+ * M2 alerts (ADR-010): Room is the source of truth. Every change is a job on one queue, so listener
+ * events stay in order and each read-modify-write is atomic. contentIntents can't be stored: they live
+ * here in memory and `resync` rebuilds them when the listener reconnects.
+ */
+class Avisos(
+    private val dao: AvisoDao,
+    private val rules: AvisosRules,
+    private val ownPackage: String,
+    scope: CoroutineScope,
+) {
+    val pending: Flow<List<Aviso>> = dao.pending()
+    fun history(since: Long): Flow<List<Aviso>> = dao.since(since)
+
+    /** Set by AvisosService while connected; cancelling notifications needs it. */
+    @Volatile var service: NotificationListenerService? = null
+
+    private val intents = ConcurrentHashMap<String, PendingIntent>()
+    private val selfCancelled: MutableSet<String> = ConcurrentHashMap.newKeySet()
+    private val queue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
+
+    init {
+        scope.launch {
+            for (job in queue) {
+                // Error text never includes notification content (Room/SQL messages only).
+                runCatching { job() }.onFailure { Log.w(TAG, "avisos job failed", it) }
+            }
+        }
+    }
+
+    private fun enqueue(job: suspend () -> Unit) {
+        queue.trySend(job)
+    }
+
+    fun intentOf(key: String): PendingIntent? = intents[key]
+
+    fun posted(f: Facts, intent: PendingIntent?) = enqueue { post(f, intent) }
+
+    private suspend fun post(f: Facts, intent: PendingIntent?) {
+        val c = classify(f, rules, ownPackage) ?: return
+        intent?.let { intents[f.key] = it }
+        val now = System.currentTimeMillis()
+        val old = dao.pendingByKey(f.key)
+        when {
+            old != null -> dao.update(merge(old, f, c))
+            !isDuplicateCall(f, dao.pendingNow(), now) -> dao.insert(newAviso(f, c, now))
+        }
+        if (c.openWith != null) cancel(f.key) // SPEC M2: `abrir_con` alerts never stay in the tray
+    }
+
+    fun removed(key: String, reason: Int) = enqueue {
+        if (selfCancelled.remove(key)) return@enqueue // our own cancel (abrir_con, descartar)
+        intents.remove(key)
+        val how = if (reason == NotificationListenerService.REASON_CLICK) Resolution.OPENED else Resolution.REMOVED
+        dao.pendingByKey(key)?.let { dao.resolve(it.id, System.currentTimeMillis(), how) }
+    }
+
+    /** After (re)connecting: alerts whose notification vanished while Bare was dead are resolved. */
+    fun resync(active: List<Pair<Facts, PendingIntent?>>) = enqueue {
+        val now = System.currentTimeMillis()
+        val keys = active.mapTo(HashSet()) { it.first.key }
+        dao.pendingNow()
+            .filter { it.notifKey !in keys && it.openWith == null } // abrir_con ones were removed by us
+            .forEach { dao.resolve(it.id, now, Resolution.REMOVED) }
+        dao.purge(now - WEEK_MS)
+        active.forEach { (f, pi) -> post(f, pi) }
+    }
+
+    fun markSeen(ids: List<Long>) = enqueue { dao.markSeen(ids, System.currentTimeMillis()) }
+
+    fun resolve(id: Long, how: String) = enqueue { dao.resolve(id, System.currentTimeMillis(), how) }
+
+    fun dismiss(a: Aviso) = enqueue {
+        cancel(a.notifKey)
+        dao.resolve(a.id, System.currentTimeMillis(), Resolution.DISMISSED)
+    }
+
+    private fun cancel(key: String) {
+        val s = service ?: return
+        selfCancelled += key
+        s.cancelNotification(key)
+    }
+
+    private companion object {
+        const val TAG = "Avisos"
+    }
+}
