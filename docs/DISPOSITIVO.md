@@ -40,8 +40,7 @@ Detectado por ADB el 2026-11-07. La spec suponía un Redmi Note 10 o Note 11; el
 ## Hallazgos de la Fase 1 (2026-11-08)
 
 - **Próxima alarma.** Los recordatorios del calendario se registran como "alarm clock" (los crea `com.android.providers.calendar`), por eso inicio los muestra como `evento HH:mm`.
-  - Alarmy no tiene ninguna alarma programada: su historial en `dumpsys alarm` termina en alarmas canceladas del 2026-09-17. Todavía no se sabe si registra su próxima alarma en `AlarmManager.getNextAlarmClock()`.
-  - Para comprobarlo: programar una alarma de Alarmy y revisar "Next alarm clock information" en `dumpsys alarm`.
+  - Alarmy sí registra su próxima alarma en `AlarmManager.getNextAlarmClock()` (comprobado el 2026-11-08): usa `setAlarmClock` (`RTC_WAKEUP` con `showIntent` de `droom.sleepIfUCan`), "Next alarm clock information" en `dumpsys alarm` apunta a ella e inicio muestra `alarma 13:17`.
 - **Autoinicio tras reiniciar.**
   - Antes del reinicio: `setup-device.ps1` había dejado `MIUIOP(10008)` en `allow` a las 18:47.
   - Después del reinicio (00:46): aparece en `ignore`.
