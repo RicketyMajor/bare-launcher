@@ -21,4 +21,10 @@ class InfoLineTest {
         assertEquals("alarma 07:30", alarmText("07:30", "com.android.deskclock"))
         assertEquals("alarma 07:30", alarmText("07:30", null))
     }
+
+    @Test
+    fun compactLineForAlertMode() {
+        assertEquals("02:22 · evento 21:20 · 64%", compactInfo("02:22", "evento 21:20", 64))
+        assertEquals("02:22 · 64%", compactInfo("02:22", null, 64))
+    }
 }

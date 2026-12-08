@@ -1,6 +1,8 @@
 package dev.ricketymajor.bare.home
 
+import android.app.NotificationManager
 import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
 import android.graphics.Color
@@ -29,6 +31,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.BareApp
+import dev.ricketymajor.bare.avisos.AvisosBlock
+import dev.ricketymajor.bare.avisos.AvisosService
+import dev.ricketymajor.bare.avisos.HomeAvisos
+import dev.ricketymajor.bare.avisos.groupForHome
 import dev.ricketymajor.bare.config.Shortcut
 import dev.ricketymajor.bare.metrics.Today
 import dev.ricketymajor.bare.metrics.hm
@@ -63,6 +69,7 @@ class HomeActivity : ComponentActivity() {
     private var launches by mutableStateOf(emptyMap<String, Int>())
     private var today by mutableStateOf<Today?>(null)
     private var usageChecked by mutableStateOf(false)
+    private var listenerOk by mutableStateOf(true)
 
     /** Only the debug build has AvisosDebugActivity (src/debug). */
     private val debugScreen by lazy {
@@ -86,6 +93,8 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumes++
+        listenerOk = getSystemService(NotificationManager::class.java)
+            .isNotificationListenerAccessGranted(ComponentName(this, AvisosService::class.java))
         lifecycleScope.launch {
             val since = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
             launches = container.db.launches().countsSince(since).associate { it.pkg to it.n }
@@ -126,6 +135,9 @@ class HomeActivity : ComponentActivity() {
         val byId = remember(apps) { apps.associateBy { it.entry.id } }
         val byPkg = remember(apps) { apps.distinctBy { it.entry.pkg }.associateBy { it.entry.pkg } }
         val typing = query.isNotBlank() || confirm != null || menu != null || help
+        val pendingAvisos by container.avisos.pending.collectAsState(initial = emptyList())
+        val shown = remember(pendingAvisos, apps) { groupForHome(pendingAvisos, container::appLabel) }
+        val alertMode = !typing && shown.groups.isNotEmpty()
         val search = remember(query, apps, launches) {
             (input as? Input.Query)?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
         }
@@ -174,6 +186,7 @@ class HomeActivity : ComponentActivity() {
             lines = lines,
             footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() },
             focus = focus,
+            middle = if (alertMode) ({ Alerts(shown) }) else null,
             bottom = {
                 if (!typing) {
                     val shortcuts = container.rules.home.shortcuts.filter { it.open == Shortcut.DIAL || it.open in byPkg }
@@ -181,17 +194,32 @@ class HomeActivity : ComponentActivity() {
                 }
             },
         ) {
-            InfoBlock()
-            Spacer(Modifier.height(24.dp))
-            if (!typing) {
-                container.rules.home.pinned.mapNotNull(byPkg::get).forEach { app ->
-                    TuiItem(app.entry.label.lowercase(), onLongClick = { menu = app }) { open(app) }
+            if (alertMode) {
+                InfoBlock(compact = true)
+            } else {
+                InfoBlock()
+                Spacer(Modifier.height(24.dp))
+                if (!typing) {
+                    BasicText(if (listenerOk) "sin avisos" else "sin acceso a avisos · :ayuda", style = Tui.Small)
+                    Spacer(Modifier.height(16.dp))
+                    container.rules.home.pinned.mapNotNull(byPkg::get).forEach { app ->
+                        TuiItem(app.entry.label.lowercase(), onLongClick = { menu = app }) { open(app) }
+                    }
+                    Spacer(Modifier.height(16.dp))
                 }
-                Spacer(Modifier.height(16.dp))
+                MusicLine()
+                if (usageChecked) BasicText(metricsLine(today), style = Tui.Small)
             }
-            MusicLine()
-            if (usageChecked) BasicText(metricsLine(today), style = Tui.Small)
         }
+    }
+
+    /** SPEC 5.3 alert mode: AVISOS replaces the pinned apps and the metrics line. */
+    @Composable
+    private fun Alerts(shown: HomeAvisos) {
+        Spacer(Modifier.height(16.dp))
+        AvisosBlock(shown.groups, onHeader = {}, onRow = {}, onRowLong = {})
+        Spacer(Modifier.height(16.dp))
+        MusicLine()
     }
 
     private fun enter(input: Input, search: Search?, matched: List<String>, byId: Map<String, LaunchableApp>) {
@@ -255,7 +283,7 @@ class HomeActivity : ComponentActivity() {
             "n <texto>  guarda una nota · sin resultados, enter también",
             ":notas  ver notas · :ayuda  esta ayuda",
             "mantén presionada una app: info o desinstalar",
-            "sin acceso a uso o música: corre scripts/setup-device.ps1",
+            "sin acceso a uso, música o avisos: corre scripts/setup-device.ps1",
             "salida de emergencia: ajustes › apps › apps predeterminadas › pantalla de inicio, o en el pc: adb uninstall dev.ricketymajor.bare",
         )
     }

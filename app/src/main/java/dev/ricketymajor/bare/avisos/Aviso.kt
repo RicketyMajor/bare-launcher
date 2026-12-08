@@ -113,3 +113,34 @@ fun merge(old: Aviso, f: Facts, c: Classification): Aviso {
  */
 fun isDuplicateCall(f: Facts, pending: List<Aviso>, now: Long) =
     f.category == MISSED_CALL && pending.any { it.category == MISSED_CALL && it.pkg != f.pkg && now - it.arrived < 60_000 }
+
+data class AppGroup(val key: String, val pkg: String, val label: String, val priority: Priority, val rows: List<Aviso>)
+
+data class HomeAvisos(val groups: List<AppGroup>, val summary: List<Aviso>)
+
+/**
+ * SPEC 5.3 / design F2: `alta` groups before `normal`, the group with the newest alert first, newest row
+ * first. Grouped by rule label when there is one (both missed-call posters → `llamadas`).
+ */
+fun groupForHome(pending: List<Aviso>, appLabel: (String) -> String): HomeAvisos {
+    val groups = pending
+        .filter { it.priority == Priority.HIGH || it.priority == Priority.NORMAL }
+        .groupBy { it.label ?: it.pkg }
+        .map { (key, rows) ->
+            val first = rows.first()
+            AppGroup(
+                key = key,
+                pkg = first.pkg,
+                label = first.label ?: appLabel(first.pkg),
+                priority = if (rows.any { it.priority == Priority.HIGH }) Priority.HIGH else Priority.NORMAL,
+                rows = rows.sortedByDescending { it.last },
+            )
+        }
+        .sortedWith(compareBy<AppGroup> { it.priority.ordinal }.thenByDescending { it.rows.first().last })
+    val summary = pending.filter { it.priority == Priority.SUMMARY }.sortedByDescending { it.last }
+    return HomeAvisos(groups, summary)
+}
+
+/** "mamá: ¿vienes el domingo?" */
+fun rowText(a: Aviso): String =
+    listOfNotNull(a.sender, a.text).filter { it.isNotBlank() }.joinToString(": ").ifEmpty { "aviso" }

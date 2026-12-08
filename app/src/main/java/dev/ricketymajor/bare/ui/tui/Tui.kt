@@ -36,6 +36,8 @@ object Tui {
     val Clock = TextStyle(fontFamily = Mono, fontSize = 64.sp, color = Text)
     val Item = TextStyle(fontFamily = Mono, fontSize = 20.sp, color = Text)
     val Small = TextStyle(fontFamily = Mono, fontSize = 14.sp, color = Secondary)
+    val Alert = TextStyle(fontFamily = Mono, fontSize = 22.sp, color = Accent)
+    val Detail = TextStyle(fontFamily = Mono, fontSize = 16.sp, color = Text)
 
     val MinTouch = 48.dp
 }

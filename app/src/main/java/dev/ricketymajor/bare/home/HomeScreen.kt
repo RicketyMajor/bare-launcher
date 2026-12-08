@@ -2,6 +2,7 @@ package dev.ricketymajor.bare.home
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -9,10 +10,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,7 +36,7 @@ data class Line(
     val onClick: (() -> Unit)? = null,
 )
 
-/** SPEC 5.2/5.4: [top] block, free space, result lines, then the input pinned above the keyboard. */
+/** SPEC 5.2–5.4: [top] block, free space (or scrolling [middle]), result lines, [bottom], then the input above the keyboard. */
 @Composable
 fun HomeScreen(
     query: String,
@@ -42,6 +45,7 @@ fun HomeScreen(
     lines: List<Line>,
     footer: String?,
     focus: FocusRequester,
+    middle: (@Composable ColumnScope.() -> Unit)? = null,
     bottom: @Composable () -> Unit = {},
     top: @Composable () -> Unit,
 ) {
@@ -53,7 +57,12 @@ fun HomeScreen(
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
         top()
-        Spacer(Modifier.weight(1f))
+        if (middle != null) {
+            // Alerts take the free space and scroll; the shortcut row and the input stay put.
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { middle() }
+        } else {
+            Spacer(Modifier.weight(1f))
+        }
         lines.forEach { line ->
             TuiItem(
                 line.text,

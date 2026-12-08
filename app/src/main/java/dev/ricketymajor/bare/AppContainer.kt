@@ -33,6 +33,10 @@ class AppContainer(context: Context) {
 
     val usage = UsageReader(context)
 
+    /** Header for an alert without a rule label: the app name, else the package's last segment. */
+    fun appLabel(pkg: String): String =
+        catalog.apps.value.firstOrNull { it.entry.pkg == pkg }?.entry?.label?.lowercase() ?: pkg.substringAfterLast('.')
+
     fun recordLaunch(pkg: String) {
         scope.launch { db.launches().insert(Launch(pkg = pkg, time = System.currentTimeMillis())) }
     }

@@ -56,4 +56,34 @@ class AvisoTest {
         assertFalse(isDuplicateCall(facts(0, pkg = "com.google.android.dialer", category = MISSED_CALL), listOf(dialer), 30_000))
         assertFalse(isDuplicateCall(facts(0), listOf(dialer), 30_000))
     }
+
+    private fun aviso(id: Long, pkg: String, p: Priority, last: Long, label: String? = null, sender: String? = "s", text: String? = "t") =
+        Aviso(id = id, notifKey = "k$id", pkg = pkg, priority = p, label = label, sender = sender, text = text, arrived = last, last = last)
+
+    @Test
+    fun homeGroupsHighFirstThenNewest() {
+        val home = groupForHome(
+            listOf(
+                aviso(1, "cl.bancochile.mi_banco", Priority.NORMAL, last = 900),
+                aviso(2, "com.google.android.gm", Priority.HIGH, last = 100),
+                aviso(3, "com.whatsapp", Priority.HIGH, last = 500),
+                aviso(4, "com.google.android.gm", Priority.HIGH, last = 300),
+                aviso(5, "com.whatsapp", Priority.SUMMARY, last = 800),
+                aviso(6, "com.google.android.dialer", Priority.HIGH, last = 50, label = "llamadas"),
+                aviso(7, "com.android.server.telecom", Priority.HIGH, last = 60, label = "llamadas"),
+            ),
+        ) { it.substringAfterLast('.') }
+        assertEquals(listOf("whatsapp", "gm", "llamadas", "mi_banco"), home.groups.map { it.label })
+        assertEquals(listOf(4L, 2L), home.groups[1].rows.map { it.id }) // newest row first
+        assertEquals(2, home.groups[2].rows.size) // one header for both missed-call posters
+        assertEquals(Priority.NORMAL, home.groups.last().priority)
+        assertEquals(listOf(5L), home.summary.map { it.id })
+    }
+
+    @Test
+    fun rowTextJoinsSenderAndText() {
+        assertEquals("mamá: hola", rowText(aviso(1, "a", Priority.HIGH, 0, sender = "mamá", text = "hola")))
+        assertEquals("hola", rowText(aviso(1, "a", Priority.HIGH, 0, sender = null, text = "hola")))
+        assertEquals("aviso", rowText(aviso(1, "a", Priority.HIGH, 0, sender = " ", text = null)))
+    }
 }

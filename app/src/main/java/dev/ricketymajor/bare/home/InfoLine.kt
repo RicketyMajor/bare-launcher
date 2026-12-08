@@ -33,6 +33,10 @@ fun formatDate(date: LocalDate): String = DATE.format(date)
 fun infoLine(nextAlarm: String?, battery: Int): String =
     listOfNotNull(nextAlarm, "batería $battery%").joinToString(" · ")
 
+/** Alert mode (SPEC 5.3): "02:22 · evento 21:20 · 64%". */
+fun compactInfo(time: String, nextAlarm: String?, battery: Int): String =
+    listOfNotNull(time, nextAlarm, "$battery%").joinToString(" · ")
+
 /**
  * Android only exposes the next "alarm clock", whoever set it; HyperOS's calendar provider sets
  * one per event reminder. Label by the app that created it (user decision 2026-11-07).
@@ -41,9 +45,9 @@ fun infoLine(nextAlarm: String?, battery: Int): String =
 fun alarmText(time: String, creatorPackage: String?): String =
     if (creatorPackage?.contains("calendar") == true) "evento $time" else "alarma $time"
 
-/** SPEC 5.2 top block: clock, Spanish date, next alarm, battery. Updated by system broadcasts only. */
+/** SPEC 5.2 top block: clock, Spanish date, next alarm, battery; one line when [compact] (5.3). Broadcast-driven only. */
 @Composable
-fun InfoBlock() {
+fun InfoBlock(compact: Boolean = false) {
     val now by broadcastState(
         Intent.ACTION_TIME_TICK,
         Intent.ACTION_TIME_CHANGED,
@@ -53,6 +57,10 @@ fun InfoBlock() {
     val alarm by broadcastState(AlarmManager.ACTION_NEXT_ALARM_CLOCK_CHANGED) { nextAlarm(it) }
     val battery by broadcastState(Intent.ACTION_BATTERY_CHANGED) {
         it.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
+    }
+    if (compact) {
+        BasicText(compactInfo(CLOCK.format(now), alarm, battery), style = Tui.Item)
+        return
     }
     BasicText(CLOCK.format(now), style = Tui.Clock)
     BasicText(formatDate(now.toLocalDate()), style = Tui.Item)
