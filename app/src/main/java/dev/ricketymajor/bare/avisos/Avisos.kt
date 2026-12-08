@@ -49,7 +49,11 @@ class Avisos(
     fun posted(f: Facts, intent: PendingIntent?) = enqueue { post(f, intent) }
 
     private suspend fun post(f: Facts, intent: PendingIntent?) {
-        val c = classify(f, rules, ownPackage) ?: return
+        val c = classify(f, rules, ownPackage)
+        if (c == null) { // now ignored (an update, or rules changed since it was stored): it leaves home
+            dao.pendingByKey(f.key)?.let { dao.resolve(it.id, System.currentTimeMillis(), Resolution.REMOVED) }
+            return
+        }
         intent?.let { intents[f.key] = it }
         val now = System.currentTimeMillis()
         val old = dao.pendingByKey(f.key)

@@ -49,7 +49,9 @@ fun factsOf(sbn: StatusBarNotification, rankingMap: NotificationListenerService.
         category = n.category,
         group = group,
         conversation = ranking.isConversation || template == "MessagingStyle",
-        ongoing = sbn.isOngoing,
+        // Android 14 drops FLAG_ONGOING_EVENT from foreground-service notifications (Tailscale, MIUI security):
+        // a running service is still status, never a message.
+        ongoing = sbn.isOngoing || (n.flags and Notification.FLAG_FOREGROUND_SERVICE) != 0,
         groupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0,
         media = template == "MediaStyle" || x.containsKey(Notification.EXTRA_MEDIA_SESSION),
         time = last?.getLong("time")?.takeIf { it > 0 } ?: n.`when`,
