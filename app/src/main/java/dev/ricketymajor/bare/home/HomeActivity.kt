@@ -31,10 +31,13 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.BareApp
+import dev.ricketymajor.bare.avisos.Aviso
 import dev.ricketymajor.bare.avisos.AvisosBlock
 import dev.ricketymajor.bare.avisos.AvisosService
 import dev.ricketymajor.bare.avisos.HomeAvisos
 import dev.ricketymajor.bare.avisos.groupForHome
+import dev.ricketymajor.bare.avisos.openAviso
+import dev.ricketymajor.bare.avisos.openPackage
 import dev.ricketymajor.bare.config.Shortcut
 import dev.ricketymajor.bare.metrics.Today
 import dev.ricketymajor.bare.metrics.hm
@@ -65,6 +68,7 @@ class HomeActivity : ComponentActivity() {
     private var message by mutableStateOf<String?>(null)
     private var confirm by mutableStateOf<LaunchableApp?>(null)
     private var menu by mutableStateOf<LaunchableApp?>(null)
+    private var avisoMenu by mutableStateOf<Aviso?>(null)
     private var help by mutableStateOf(false)
     private var resets by mutableIntStateOf(0)
     private var resumes by mutableIntStateOf(0)
@@ -118,6 +122,7 @@ class HomeActivity : ComponentActivity() {
                 query = ""
                 confirm = null
                 menu = null
+                avisoMenu = null
                 help = false
                 focusManager.clearFocus()
                 keyboard?.hide()
@@ -161,7 +166,19 @@ class HomeActivity : ComponentActivity() {
 
         val pending = confirm
         val target = menu
+        val alert = avisoMenu
         val lines = when {
+            alert != null -> listOf(
+                Line(container.appLabel(alert.pkg), dim = true),
+                Line("[abrir la app]") {
+                    avisoMenu = null
+                    if (!openPackage(alert.pkg)) message = "no se pudo abrir ${container.appLabel(alert.pkg)}"
+                },
+                Line("[descartar]") {
+                    avisoMenu = null
+                    container.avisos.dismiss(alert)
+                },
+            )
             pending != null -> listOf(
                 Line("¿abrir ${pending.entry.label.lowercase()}?", dim = true),
                 Line("[sí]") { open(pending) },
@@ -193,6 +210,7 @@ class HomeActivity : ComponentActivity() {
                 query = it
                 confirm = null
                 menu = null
+                avisoMenu = null
                 help = false
             },
             onEnter = { enter(input, search, matched, byId) },
@@ -230,7 +248,12 @@ class HomeActivity : ComponentActivity() {
     @Composable
     private fun Alerts(shown: HomeAvisos) {
         Spacer(Modifier.height(16.dp))
-        AvisosBlock(shown.groups, onHeader = {}, onRow = {}, onRowLong = {})
+        AvisosBlock(
+            shown.groups,
+            onHeader = { g -> if (!openPackage(g.pkg)) message = "no se pudo abrir ${g.label}" },
+            onRow = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" },
+            onRowLong = { avisoMenu = it },
+        )
         Spacer(Modifier.height(16.dp))
         MusicLine()
     }
