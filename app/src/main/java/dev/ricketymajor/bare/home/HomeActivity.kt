@@ -48,7 +48,9 @@ import dev.ricketymajor.bare.search.Search
 import dev.ricketymajor.bare.search.matchCommands
 import dev.ricketymajor.bare.search.parseInput
 import dev.ricketymajor.bare.search.searchApps
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -138,6 +140,17 @@ class HomeActivity : ComponentActivity() {
         val pendingAvisos by container.avisos.pending.collectAsState(initial = emptyList())
         val shown = remember(pendingAvisos, apps) { groupForHome(pendingAvisos, container::appLabel) }
         val alertMode = !typing && shown.groups.isNotEmpty()
+        // Design F2: seen = on screen 2 s while home is resumed; stops re-alerts, the row stays amber.
+        // ponytail: rows scrolled out of view count as seen too (user OK 2026-11-08); track per-row visibility if lists get long.
+        val unseen = remember(shown) { shown.groups.flatMap { it.rows }.filter { it.seenAt == null }.map { it.id } }
+        LaunchedEffect(alertMode, unseen) {
+            if (alertMode && unseen.isNotEmpty()) {
+                lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                    delay(2_000)
+                    container.avisos.markSeen(unseen)
+                }
+            }
+        }
         val search = remember(query, apps, launches) {
             (input as? Input.Query)?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
         }
