@@ -39,6 +39,7 @@ import dev.ricketymajor.bare.avisos.HomeAvisos
 import dev.ricketymajor.bare.avisos.groupForHome
 import dev.ricketymajor.bare.avisos.openAviso
 import dev.ricketymajor.bare.avisos.openPackage
+import dev.ricketymajor.bare.config.Priority
 import dev.ricketymajor.bare.config.Shortcut
 import dev.ricketymajor.bare.metrics.Today
 import dev.ricketymajor.bare.metrics.hm
@@ -145,6 +146,7 @@ class HomeActivity : ComponentActivity() {
         val typing = query.isNotBlank() || confirm != null || menu != null || help
         val pendingAvisos by container.avisos.pending.collectAsState(initial = emptyList())
         val shown = remember(pendingAvisos, apps) { groupForHome(pendingAvisos, container::appLabel) }
+        val counts = remember(pendingAvisos) { pendingAvisos.filter { it.priority != Priority.SUMMARY }.groupingBy { it.pkg }.eachCount() }
         val alertMode = !typing && shown.groups.isNotEmpty()
         val openGroup: (Aviso) -> Unit = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" }
         // Design F2: seen = on screen 2 s while home is resumed; stops re-alerts, the row stays amber.
@@ -201,7 +203,8 @@ class HomeActivity : ComponentActivity() {
             search != null -> search.hits.mapNotNull { hit ->
                 byId[hit.app.id]?.let { app ->
                     val time = today?.let { "[${hm(it.perApp[hit.app.pkg] ?: 0L)}]  " }.orEmpty()
-                    Line(time + hit.app.label.lowercase(), onLongClick = { menu = app }) { request(app, hit) }
+                    val count = counts[hit.app.pkg]?.let { " ($it)" }.orEmpty() // SPEC 5.4
+                    Line(time + hit.app.label.lowercase() + count, onLongClick = { menu = app }) { request(app, hit) }
                 }
             }
             else -> matched.map { command -> Line(command) { runCommand(command) } }
