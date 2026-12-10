@@ -86,4 +86,10 @@ class AvisoTest {
         assertEquals("hola", rowText(aviso(1, "a", Priority.HIGH, 0, sender = null, text = "hola")))
         assertEquals("aviso", rowText(aviso(1, "a", Priority.HIGH, 0, sender = " ", text = null)))
     }
+
+    @Test
+    fun groupTextShowsTitleAndCount() {
+        assertEquals("fútbol (5)", groupText(aviso(1, "com.whatsapp", Priority.SUMMARY, 0, sender = "fútbol").copy(messages = 5)))
+        assertEquals("grupo (1)", groupText(aviso(1, "com.whatsapp", Priority.SUMMARY, 0, sender = null)))
+    }
 }

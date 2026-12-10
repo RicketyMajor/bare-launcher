@@ -144,3 +144,6 @@ fun groupForHome(pending: List<Aviso>, appLabel: (String) -> String): HomeAvisos
 /** "mamá: ¿vienes el domingo?" */
 fun rowText(a: Aviso): String =
     listOfNotNull(a.sender, a.text).filter { it.isNotBlank() }.joinToString(": ").ifEmpty { "aviso" }
+
+/** "fútbol (5)": the conversation title (Facts.sender for groups) and its message count. */
+fun groupText(a: Aviso): String = "${a.sender?.takeIf { it.isNotBlank() } ?: a.label ?: "grupo"} (${a.messages})"
