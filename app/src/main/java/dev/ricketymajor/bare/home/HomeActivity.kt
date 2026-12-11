@@ -256,9 +256,8 @@ class HomeActivity : ComponentActivity() {
         Spacer(Modifier.height(16.dp))
         AvisosBlock(
             shown.groups,
-            onHeader = { g -> if (!openPackage(g.pkg)) message = "no se pudo abrir ${g.label}" },
-            onRow = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" },
-            onRowLong = { avisoMenu = it },
+            onOpen = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" },
+            onLong = { avisoMenu = it },
         )
         GroupsLine(shown.summary, onGroup)
         Spacer(Modifier.height(16.dp))

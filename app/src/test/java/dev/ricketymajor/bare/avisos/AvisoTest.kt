@@ -92,4 +92,19 @@ class AvisoTest {
         assertEquals("fútbol (5)", groupText(aviso(1, "com.whatsapp", Priority.SUMMARY, 0, sender = "fútbol").copy(messages = 5)))
         assertEquals("grupo (1)", groupText(aviso(1, "com.whatsapp", Priority.SUMMARY, 0, sender = null)))
     }
+
+    @Test
+    fun itemTitleShowsAppSenderAndChatCount() {
+        val chat = aviso(1, "com.whatsapp", Priority.HIGH, 0, sender = "mamá").copy(conversation = true, messages = 3)
+        assertEquals("whatsapp · mamá (3)", itemTitle("whatsapp", chat))
+        assertEquals("whatsapp (1)", itemTitle("whatsapp", chat.copy(sender = null, messages = 1)))
+        assertEquals("gmail · canvas", itemTitle("gmail", aviso(2, "com.google.android.gm", Priority.HIGH, 0, sender = "canvas")))
+        assertEquals("banco de chile", itemTitle("banco de chile", aviso(3, "x", Priority.NORMAL, 0, sender = " ")))
+    }
+
+    @Test
+    fun itemTextIsTheMessageOrNothing() {
+        assertEquals("hola", itemText(aviso(1, "a", Priority.HIGH, 0, text = "hola")))
+        assertNull(itemText(aviso(1, "a", Priority.HIGH, 0, text = " ")))
+    }
 }

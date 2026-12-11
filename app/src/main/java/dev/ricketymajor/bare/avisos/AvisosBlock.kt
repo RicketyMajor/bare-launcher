@@ -1,35 +1,47 @@
 package dev.ricketymajor.bare.avisos
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.config.Priority
 import dev.ricketymajor.bare.ui.tui.Tui
-import dev.ricketymajor.bare.ui.tui.TuiItem
 
-private val NormalHeader = Tui.Alert.copy(color = Tui.Text)
+private val NormalTitle = Tui.Alert.copy(color = Tui.Text)
 
-/** SPEC 5.3: header per app (amber = alta, white = normal), one tappable row per conversation or email. */
+/**
+ * SPEC 5.3 / design F2 (2026-11-08): one block per conversation or email, title (amber = alta) and latest
+ * message. The whole block is one target that opens it; long-press for the menu. Same-app items stay together.
+ */
 @Composable
-fun AvisosBlock(
-    groups: List<AppGroup>,
-    onHeader: (AppGroup) -> Unit,
-    onRow: (Aviso) -> Unit,
-    onRowLong: (Aviso) -> Unit,
-) {
+fun AvisosBlock(groups: List<AppGroup>, onOpen: (Aviso) -> Unit, onLong: (Aviso) -> Unit) {
     BasicText("AVISOS", style = Tui.Small)
     groups.forEach { g ->
-        TuiItem("${g.label} · ${g.rows.size}", style = if (g.priority == Priority.HIGH) Tui.Alert else NormalHeader) { onHeader(g) }
         g.rows.forEach { a ->
-            TuiItem("  ${rowText(a)}", style = Tui.Detail, onLongClick = { onRowLong(a) }) { onRow(a) }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = Tui.MinTouch)
+                    .combinedClickable(onLongClick = { onLong(a) }) { onOpen(a) }
+                    .padding(vertical = 6.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                val title = if (a.priority == Priority.HIGH) Tui.Alert else NormalTitle
+                BasicText(itemTitle(g.label, a), style = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                itemText(a)?.let { BasicText("  $it", style = Tui.Detail, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
         }
     }
 }
