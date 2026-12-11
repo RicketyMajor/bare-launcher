@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -20,6 +21,9 @@ class Avisos(
     private val rules: AvisosRules,
     private val ownPackage: String,
     scope: CoroutineScope,
+    private val alarm: RealertAlarm,
+    private val notifier: RealertNotifier,
+    private val appLabel: (String) -> String,
 ) {
     val pending: Flow<List<Aviso>> = dao.pending()
     fun history(since: Long): Flow<List<Aviso>> = dao.since(since)
@@ -35,7 +39,10 @@ class Avisos(
         scope.launch {
             for (job in queue) {
                 // Error text never includes notification content (Room/SQL messages only).
-                runCatching { job() }.onFailure { Log.w(TAG, "avisos job failed", it) }
+                runCatching {
+                    job()
+                    refresh()
+                }.onFailure { Log.w(TAG, "avisos job failed", it) }
             }
         }
     }
@@ -83,6 +90,27 @@ class Avisos(
     }
 
     fun markSeen(ids: List<Long>) = enqueue { dao.markSeen(ids, System.currentTimeMillis()) }
+
+    fun realertsEnabled(): Boolean = notifier.enabled()
+
+    /** RealertReceiver: notify what is due, use the steps, and let refresh() set the next alarm. */
+    fun realert(done: () -> Unit) = enqueue {
+        try {
+            val f = fire(dao.pendingNow(), System.currentTimeMillis(), rules.realert, ZoneId.systemDefault())
+            f.updated.forEach { dao.update(it) }
+            if (f.notify) realertText(dao.pendingNow(), appLabel)?.let(notifier::show)
+            refresh()
+        } finally {
+            done()
+        }
+    }
+
+    /** One alarm for the earliest due step; our notification goes away once nothing unseen is left. */
+    private suspend fun refresh() {
+        val pending = dao.pendingNow()
+        alarm.set(nextAt(pending, rules.realert))
+        if (realertText(pending, appLabel) == null) notifier.clear()
+    }
 
     fun resolve(id: Long, how: String) = enqueue { dao.resolve(id, System.currentTimeMillis(), how) }
 

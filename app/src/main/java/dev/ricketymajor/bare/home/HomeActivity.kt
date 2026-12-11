@@ -1,12 +1,15 @@
 package dev.ricketymajor.bare.home
 
+import android.Manifest
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
@@ -78,6 +81,7 @@ class HomeActivity : ComponentActivity() {
     private var today by mutableStateOf<Today?>(null)
     private var usageChecked by mutableStateOf(false)
     private var listenerOk by mutableStateOf(true)
+    private var realertsOn by mutableStateOf(true)
 
     /** Only the debug build has AvisosDebugActivity (src/debug). */
     private val debugScreen by lazy {
@@ -89,6 +93,11 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0) // re-alerts (design F2); once per creation, no loop
+        }
         onBackPressedDispatcher.addCallback(this) { } // back on home does nothing (SPEC 5.5)
         setContent { Home() }
     }
@@ -103,6 +112,7 @@ class HomeActivity : ComponentActivity() {
         resumes++
         listenerOk = getSystemService(NotificationManager::class.java)
             .isNotificationListenerAccessGranted(ComponentName(this, AvisosService::class.java))
+        realertsOn = container.avisos.realertsEnabled()
         lifecycleScope.launch {
             val since = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
             launches = container.db.launches().countsSince(since).associate { it.pkg to it.n }
@@ -220,7 +230,8 @@ class HomeActivity : ComponentActivity() {
             },
             onEnter = { enter(input, search, matched, byId) },
             lines = lines,
-            footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() },
+            footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() }
+                ?: OFF.takeUnless { realertsOn },
             focus = focus,
             middle = if (alertMode) ({ Alerts(shown, openGroup) }) else null,
             bottom = {
@@ -320,6 +331,7 @@ class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val HINT = "enter: abrir el primero · sin resultados: guardar como nota"
+        const val OFF = "re-avisos apagados: falta permiso de notificaciones"
         val HELP = listOf(
             "escribe para abrir una app · enter abre la primera",
             "n <texto>  guarda una nota · sin resultados, enter también",
