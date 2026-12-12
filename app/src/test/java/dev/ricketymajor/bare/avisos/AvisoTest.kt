@@ -57,6 +57,24 @@ class AvisoTest {
         assertFalse(isDuplicateCall(telecom, listOf(dialer), now = 80_000)) // > 60 s: another call
         assertFalse(isDuplicateCall(facts(0, pkg = "com.google.android.dialer", category = MISSED_CALL), listOf(dialer), 30_000))
         assertFalse(isDuplicateCall(facts(0), listOf(dialer), 30_000))
+        // listener reconnects 10 min later: the second poster still carries the same call time
+        assertTrue(isDuplicateCall(facts(time = 10_000, pkg = "com.android.server.telecom", category = MISSED_CALL), listOf(dialer), 600_000))
+    }
+
+    @Test
+    fun repostWithoutNewMessageIsNotANewAlert() {
+        val removed = newAviso(facts(time = 900), high, 1_000).copy(id = 7, seenAt = 1_100, steps = 1, resolvedAt = 2_000, resolution = Resolution.REMOVED)
+        assertTrue(isRepost(removed, facts(time = 900)))
+        assertFalse(isRepost(removed, facts(time = 950))) // newer message: a new alert
+        assertFalse(isRepost(removed, facts(time = 0))) // no usable time: treat as new
+        assertFalse(isRepost(removed.copy(resolvedAt = null, resolution = null), facts(time = 900)))
+
+        val back = revive(removed, facts(time = 900), high)!!
+        assertNull(back.resolvedAt)
+        assertEquals(1_100L, back.seenAt) // comes back as it was: seen, steps kept
+        assertEquals(1, back.steps)
+        assertNull(revive(removed.copy(resolution = Resolution.OPENED), facts(time = 900), high))
+        assertNull(revive(removed.copy(resolution = Resolution.DISMISSED), facts(time = 900), high))
     }
 
     private fun aviso(id: Long, pkg: String, p: Priority, last: Long, label: String? = null, sender: String? = "s", text: String? = "t") =

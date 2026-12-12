@@ -11,6 +11,7 @@ import dev.ricketymajor.bare.config.Priority
 import dev.ricketymajor.bare.ui.tui.EsCl
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
+import kotlin.math.abs
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
@@ -66,6 +67,9 @@ interface AvisoDao {
     @Query("SELECT * FROM aviso WHERE notifKey = :key AND resolvedAt IS NULL LIMIT 1")
     suspend fun pendingByKey(key: String): Aviso?
 
+    @Query("SELECT * FROM aviso WHERE notifKey = :key ORDER BY id DESC LIMIT 1")
+    suspend fun latestByKey(key: String): Aviso?
+
     @Query("SELECT * FROM aviso WHERE arrived >= :since ORDER BY arrived DESC")
     fun since(since: Long): Flow<List<Aviso>>
 
@@ -112,11 +116,27 @@ fun merge(old: Aviso, f: Facts, c: Classification): Aviso {
 }
 
 /**
+ * Same message as an already-resolved row (no newer time): the app re-posted it, it isn't a new alert.
+ * Apps that send no usable time count as new, as before.
+ */
+fun isRepost(prev: Aviso, f: Facts) = prev.resolvedAt != null && f.time in 1..prev.last
+
+/**
+ * A repost of what the app had removed (Gmail cancels and re-posts all on each new email) comes back as it was:
+ * seen and steps kept. Opened or dismissed stays handled: null.
+ */
+fun revive(prev: Aviso, f: Facts, c: Classification): Aviso? =
+    if (prev.resolution == Resolution.REMOVED) merge(prev, f, c).copy(resolvedAt = null, resolution = null) else null
+
+/**
  * Two posters may announce one missed call (dialer + HyperOS Telecom, `canales-notificacion.md`): keep the first.
+ * Compared by call time, so it still holds when the listener reconnects later.
  * ponytail: 60 s window by package; assumption until a real sample, then tighten or drop.
  */
-fun isDuplicateCall(f: Facts, pending: List<Aviso>, now: Long) =
-    f.category == MISSED_CALL && pending.any { it.category == MISSED_CALL && it.pkg != f.pkg && now - it.arrived < 60_000 }
+fun isDuplicateCall(f: Facts, pending: List<Aviso>, now: Long): Boolean {
+    val t = f.time.takeIf { it > 0 } ?: now
+    return f.category == MISSED_CALL && pending.any { it.category == MISSED_CALL && it.pkg != f.pkg && abs(t - it.last) < 60_000 }
+}
 
 data class AppGroup(val label: String, val priority: Priority, val rows: List<Aviso>)
 

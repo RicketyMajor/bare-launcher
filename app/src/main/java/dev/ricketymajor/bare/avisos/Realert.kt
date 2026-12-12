@@ -31,8 +31,11 @@ fun inQuiet(t: LocalTime, q: Pair<LocalTime, LocalTime>?): Boolean {
     return if (start <= end) t >= start && t < end else t >= start || t < end
 }
 
-/** Step k (0-based) is due at last message + minutes[0] + … + minutes[k]. */
-fun stepDueAt(a: Aviso, k: Int, minutes: List<Int>): Long = a.last + minutes.take(k + 1).sum() * MINUTE
+/**
+ * Step k (0-based) is due at last message + minutes[0] + … + minutes[k], counted from arrival when the message
+ * was delivered late (phone offline overnight): nobody has seen it yet, so no instant re-alert.
+ */
+fun stepDueAt(a: Aviso, k: Int, minutes: List<Int>): Long = maxOf(a.last, a.arrived) + minutes.take(k + 1).sum() * MINUTE
 
 private fun waiting(a: Aviso, steps: Int) =
     a.priority == Priority.HIGH && a.seenAt == null && a.resolvedAt == null && a.steps < steps

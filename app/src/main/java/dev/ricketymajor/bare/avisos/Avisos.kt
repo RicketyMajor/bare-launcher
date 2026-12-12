@@ -35,7 +35,6 @@ class Avisos(
     @Volatile var service: NotificationListenerService? = null
 
     private val intents = ConcurrentHashMap<String, PendingIntent>()
-    private val selfCancelled: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val queue = Channel<suspend () -> Unit>(Channel.UNLIMITED)
 
     init {
@@ -67,18 +66,21 @@ class Avisos(
         intent?.let { intents[f.key] = it }
         val now = System.currentTimeMillis()
         val old = dao.pendingByKey(f.key)
+        val prev = if (old == null) dao.latestByKey(f.key)?.takeIf { isRepost(it, f) } else null
         when {
             old != null -> dao.update(merge(old, f, c))
+            prev != null -> revive(prev, f, c)?.let { dao.update(it) }
             !isDuplicateCall(f, dao.pendingNow(), now) -> dao.insert(newAviso(f, c, now))
         }
         if (c.openWith != null) cancel(f.key) // SPEC M2: `abrir_con` alerts never stay in the tray
     }
 
     fun removed(key: String, reason: Int) = enqueue {
-        if (selfCancelled.remove(key)) return@enqueue // our own cancel (abrir_con, descartar)
         intents.remove(key)
         val how = if (reason == NotificationListenerService.REASON_CLICK) Resolution.OPENED else Resolution.REMOVED
-        dao.pendingByKey(key)?.let { dao.resolve(it.id, System.currentTimeMillis(), how) }
+        dao.pendingByKey(key)
+            ?.takeIf { it.openWith == null } // abrir_con: we removed it ourselves; descartar already resolved its row
+            ?.let { dao.resolve(it.id, System.currentTimeMillis(), how) }
     }
 
     /** After (re)connecting: alerts whose notification vanished while Bare was dead are resolved. */
@@ -88,7 +90,6 @@ class Avisos(
         dao.pendingNow()
             .filter { it.notifKey !in keys && it.openWith == null } // abrir_con ones were removed by us
             .forEach { dao.resolve(it.id, now, Resolution.REMOVED) }
-        dao.purge(now - WEEK_MS)
         active.forEach { (f, pi) -> post(f, pi) }
     }
 
@@ -115,8 +116,9 @@ class Avisos(
         }
     }
 
-    /** One alarm for the earliest due step; our notification goes away once nothing unseen is left. */
+    /** After every job: purge (design F2: content kept 7 days), one alarm for the earliest due step, our notification away once nothing unseen is left. */
     private suspend fun refresh() {
+        dao.purge(System.currentTimeMillis() - WEEK_MS)
         val pending = dao.pendingNow()
         alarm.set(nextAt(pending, rules.realert))
         if (realertText(pending, appLabel) == null) notifier.clear()
@@ -130,9 +132,7 @@ class Avisos(
     }
 
     private fun cancel(key: String) {
-        val s = service ?: return
-        selfCancelled += key
-        s.cancelNotification(key)
+        service?.cancelNotification(key)
     }
 
     private companion object {

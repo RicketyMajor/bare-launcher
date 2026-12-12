@@ -40,6 +40,14 @@ class RealertTest {
     }
 
     @Test
+    fun lateDeliveredMessageCountsFromArrival() {
+        val t = at(7, 31)
+        val overnight = aviso(1, last = t - 4 * 60 * min).copy(arrived = t) // sent at 03:31, delivered at 07:31
+        assertEquals(t + 10 * min, stepDueAt(overnight, 0, cfg.minutes))
+        assertFalse(fire(listOf(overnight), t, cfg, zone).notify) // no instant re-alert on arrival
+    }
+
+    @Test
     fun nextAtIsTheEarliestWaitingStep() {
         val t = at(12, 0)
         assertEquals(t + 10 * min, nextAt(listOf(aviso(1, t), aviso(2, t + 5 * min)), cfg))
