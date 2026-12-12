@@ -41,6 +41,10 @@
             android:name=".notes.NotasActivity"
             android:exported="false"
             android:excludeFromRecents="true" />
+        <activity
+            android:name=".avisos.AvisosActivity"
+            android:exported="false"
+            android:excludeFromRecents="true" />
 
         <receiver
             android:name=".avisos.RealertReceiver"

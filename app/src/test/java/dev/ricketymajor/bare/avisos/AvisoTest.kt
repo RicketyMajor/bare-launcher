@@ -6,6 +6,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.ZoneOffset
+import java.time.ZonedDateTime
 
 class AvisoTest {
     private val high = Classification(Priority.HIGH, null, null)
@@ -106,5 +108,27 @@ class AvisoTest {
     fun itemTextIsTheMessageOrNothing() {
         assertEquals("hola", itemText(aviso(1, "a", Priority.HIGH, 0, text = "hola")))
         assertNull(itemText(aviso(1, "a", Priority.HIGH, 0, text = " ")))
+    }
+
+    private val utc = ZoneOffset.UTC
+    private fun t(d: Int, h: Int, m: Int) = ZonedDateTime.of(2026, 11, d, h, m, 0, 0, utc).toInstant().toEpochMilli()
+
+    @Test
+    fun historyStampTodayYesterdayOrDate() {
+        val now = t(9, 15, 0)
+        assertEquals("14:22", historyStamp(t(9, 14, 22), now, utc))
+        assertEquals("ayer", historyStamp(t(8, 23, 59), now, utc))
+        assertEquals("3 nov", historyStamp(t(3, 9, 0), now, utc))
+    }
+
+    @Test
+    fun historyLineShowsAppRowAndState() {
+        val now = t(9, 15, 0)
+        val a = aviso(1, "com.whatsapp", Priority.HIGH, t(9, 14, 22), sender = "mamá", text = "hola")
+        assertEquals("14:22  whatsapp · mamá: hola", historyLine(a, now, utc) { "whatsapp" })
+        assertEquals(
+            "14:22  whatsapp · mamá: hola  abierto",
+            historyLine(a.copy(resolvedAt = now, resolution = Resolution.OPENED), now, utc) { "whatsapp" },
+        )
     }
 }

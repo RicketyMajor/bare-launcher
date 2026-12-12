@@ -35,6 +35,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.BareApp
 import dev.ricketymajor.bare.avisos.Aviso
+import dev.ricketymajor.bare.avisos.AvisosActivity
 import dev.ricketymajor.bare.avisos.AvisosBlock
 import dev.ricketymajor.bare.avisos.AvisosService
 import dev.ricketymajor.bare.avisos.GroupsLine
@@ -88,7 +89,7 @@ class HomeActivity : ComponentActivity() {
         Intent().setClassName(this, "dev.ricketymajor.bare.avisos.AvisosDebugActivity")
             .takeIf { it.resolveActivity(packageManager) != null }
     }
-    private val commands by lazy { listOfNotNull(":notas", ":ayuda", debugScreen?.let { ":avisos-debug" }) }
+    private val commands by lazy { listOfNotNull(":notas", ":avisos", ":ayuda", debugScreen?.let { ":avisos-debug" }) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -324,6 +325,7 @@ class HomeActivity : ComponentActivity() {
         query = ""
         when (command) {
             ":notas" -> startActivity(Intent(this, NotasActivity::class.java))
+            ":avisos" -> startActivity(Intent(this, AvisosActivity::class.java))
             ":ayuda" -> help = true
             ":avisos-debug" -> debugScreen?.let(::startActivity)
         }
@@ -335,7 +337,7 @@ class HomeActivity : ComponentActivity() {
         val HELP = listOf(
             "escribe para abrir una app · enter abre la primera",
             "n <texto>  guarda una nota · sin resultados, enter también",
-            ":notas  ver notas · :ayuda  esta ayuda",
+            ":notas  notas · :avisos  avisos de 7 días · :ayuda  esta ayuda",
             "mantén presionada una app: info o desinstalar",
             "sin acceso a uso, música o avisos: corre scripts/setup-device.ps1",
             "salida de emergencia: ajustes › apps › apps predeterminadas › pantalla de inicio, o en el pc: adb uninstall dev.ricketymajor.bare",

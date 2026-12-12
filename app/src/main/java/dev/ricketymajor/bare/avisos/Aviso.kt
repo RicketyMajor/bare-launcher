@@ -8,7 +8,11 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Update
 import dev.ricketymajor.bare.config.Priority
+import dev.ricketymajor.bare.ui.tui.EsCl
 import kotlinx.coroutines.flow.Flow
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 const val WEEK_MS = 7L * 24 * 60 * 60 * 1000
 
@@ -153,3 +157,22 @@ fun rowText(a: Aviso): String =
 
 /** "fútbol (5)": the conversation title (Facts.sender for groups) and its message count. */
 fun groupText(a: Aviso): String = "${a.sender?.takeIf { it.isNotBlank() } ?: a.label ?: "grupo"} (${a.messages})"
+
+private val HOUR = DateTimeFormatter.ofPattern("HH:mm")
+private val DAY = DateTimeFormatter.ofPattern("d MMM", EsCl)
+
+/** `:avisos`: "14:22" today, "ayer", else "3 nov". */
+fun historyStamp(time: Long, now: Long, zone: ZoneId): String {
+    val t = Instant.ofEpochMilli(time).atZone(zone)
+    val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    return when (t.toLocalDate()) {
+        today -> HOUR.format(t)
+        today.minusDays(1) -> "ayer"
+        else -> DAY.format(t).replace(".", "") // es-CL short months come with a dot: "nov."
+    }
+}
+
+/** "14:22  whatsapp · mamá: hola  abierto" (no state while pending). */
+fun historyLine(a: Aviso, now: Long, zone: ZoneId, appLabel: (String) -> String): String =
+    "${historyStamp(a.arrived, now, zone)}  ${a.label ?: appLabel(a.pkg)} · ${rowText(a)}" +
+        a.resolution?.let { "  $it" }.orEmpty()
