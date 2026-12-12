@@ -4,10 +4,13 @@ import android.app.PendingIntent
 import android.service.notification.NotificationListenerService
 import android.util.Log
 import dev.ricketymajor.bare.config.AvisosRules
+import dev.ricketymajor.bare.config.Priority
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZoneId
 import java.util.concurrent.ConcurrentHashMap
 
@@ -92,6 +95,13 @@ class Avisos(
     fun markSeen(ids: List<Long>) = enqueue { dao.markSeen(ids, System.currentTimeMillis()) }
 
     fun realertsEnabled(): Boolean = notifier.enabled()
+
+    /** ADR-009: on unlock, home comes forward only for an `alta` nobody has seen yet. */
+    fun onUnlock(showHome: () -> Unit) = enqueue {
+        if (rules.showOnUnlock && dao.pendingNow().any { it.priority == Priority.HIGH && it.seenAt == null }) {
+            withContext(Dispatchers.Main) { showHome() }
+        }
+    }
 
     /** RealertReceiver: notify what is due, use the steps, and let refresh() set the next alarm. */
     fun realert(done: () -> Unit) = enqueue {

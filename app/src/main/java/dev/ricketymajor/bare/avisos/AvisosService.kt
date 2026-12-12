@@ -1,9 +1,14 @@
 package dev.ricketymajor.bare.avisos
 
 import android.app.Notification
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dev.ricketymajor.bare.BareApp
+import dev.ricketymajor.bare.home.HomeActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -27,7 +32,21 @@ class AvisosService : NotificationListenerService() {
 
     private val avisos by lazy { (application as BareApp).container.avisos }
 
+    private var unlockRegistered = false
+    private val unlock = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            avisos.onUnlock {
+                startActivity(Intent(this@AvisosService, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }
+    }
+
     override fun onListenerConnected() {
+        if (!unlockRegistered) {
+            // USER_PRESENT can't be declared in the manifest; protected system broadcast, no export flag needed.
+            registerReceiver(unlock, IntentFilter(Intent.ACTION_USER_PRESENT))
+            unlockRegistered = true
+        }
         avisos.service = this
         val ranking = currentRanking
         val active = activeNotifications.orEmpty()
@@ -37,6 +56,19 @@ class AvisosService : NotificationListenerService() {
 
     override fun onListenerDisconnected() {
         avisos.service = null
+        unregisterUnlock()
+    }
+
+    override fun onDestroy() {
+        unregisterUnlock()
+        super.onDestroy()
+    }
+
+    private fun unregisterUnlock() {
+        if (unlockRegistered) {
+            unregisterReceiver(unlock)
+            unlockRegistered = false
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap) {

@@ -32,6 +32,7 @@ Write-Host 'instalando: acepta "Install via USB" en el teléfono (aparece ~10 s 
 Adb install -r $apk
 Adb shell appops set $pkg 10008 allow            # MIUI autostart: every reinstall resets it
 Adb shell appops set $pkg GET_USAGE_STATS allow  # usage line and [h:mm] in results
+Adb shell appops set $pkg 10021 allow            # HyperOS background pop-ups: home on unlock (ADR-009)
 Adb shell cmd notification disallow_listener $listener
 Adb shell cmd notification allow_listener $listener  # the toggle forces a rebind
 Adb shell cmd package set-home-activity "$pkg/.home.HomeActivity"
