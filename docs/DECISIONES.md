@@ -42,6 +42,7 @@ Formato ADR corto: contexto · decisión · alternativas · consecuencias. Más 
   - Dos accesos especiales más en la puesta en marcha.
   - Bare es la app HOME, y es posible que el sistema la exima por eso; no está verificado. Se prueba primero sin los permisos y se documenta el resultado en `DISPOSITIVO.md`.
   - Si el inicio queda bloqueado, el receptor no hace nada, el re-aviso sigue cubriendo el caso y el criterio de M2 se cierra documentándolo.
+- **Resultado en el teléfono (2026-11-08):** AOSP ya exime a Bare por ser HOME; lo que bloquea es HyperOS. Basta la operación `10021`; `SYSTEM_ALERT_WINDOW` no hace falta y se quitó del manifiesto. Detalle en `DISPOSITIVO.md` § "Hallazgos de la Fase 2".
 
 ## ADR-008 — Re-aviso con una sola alarma exacta de `AlarmManager`
 

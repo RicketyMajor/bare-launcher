@@ -46,3 +46,12 @@ Detectado por ADB el 2026-11-07. La spec suponía un Redmi Note 10 o Note 11; el
   - Después del reinicio (00:46): aparece en `ignore`.
   - Aun así el listener quedó vivo, probablemente porque el sistema arranca a Bare como HOME.
   - No se sabe qué lo revirtió. Hay que revisarlo en F2, antes de probar el criterio de M2 "matar el proceso desde recientes no detiene la recepción de avisos".
+
+## Hallazgos de la Fase 2 (2026-11-08)
+
+- **Inicio al desbloquear (ADR-009).**
+  - Sin permisos extra no funciona: en el `USER_PRESENT` Bare llama a `startActivity(HomeActivity)`, AOSP lo permite (`BAL_ALLOW_ALLOWLISTED_COMPONENT`, porque Bare es HOME), pero HyperOS lo corta con `MIUILOG- Permission Denied Activity` y `MIUIOP(10021)` registra el rechazo.
+  - "Mostrar sobre otras apps" (`SYSTEM_ALERT_WINDOW`) sola no alcanza.
+  - Con `appops set dev.ricketymajor.bare 10021 allow` ("mostrar ventanas emergentes mientras se ejecuta en segundo plano") inicio aparece, también con SAW en `ignore`. Solo 10021 queda en `setup-device.ps1`; SAW se quitó del manifiesto.
+- **Re-aviso.** Un email sin ver generó una sola notificación a los ~11,7 min de llegar (paso de 10 min, con unos 100 s de retraso de la alarma exacta en HyperOS). Vibró largo–corto–largo y se vio `bare · 1 aviso sin ver: …`. Al ver inicio 2 s, la notificación se retiró sola y no quedó ninguna alarma.
+- **Notificaciones de servicio en primer plano.** En Android 14 llegan con `FLAG_FOREGROUND_SERVICE | FLAG_NO_CLEAR` pero **sin** `FLAG_ONGOING_EVENT` (Tailscale `tailscale-status`, seguridad de MIUI, galería). Bare las trata como "en curso" y las ignora.
