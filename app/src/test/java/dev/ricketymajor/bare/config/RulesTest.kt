@@ -51,7 +51,7 @@ class RulesTest {
     @Test
     fun bundledAvisosSection() {
         val avisos = RulesLoader.parseOrKeep(bundled, RulesLoader.FALLBACK).rules.avisos
-        assertEquals(10, avisos.rules.size)
+        assertEquals(12, avisos.rules.size)
         val first = avisos.rules.first()
         assertEquals(Match(category = "missed_call"), first.match)
         assertEquals(Priority.HIGH, first.priority)

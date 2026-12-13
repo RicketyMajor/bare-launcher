@@ -27,7 +27,9 @@
       { "si": { "paquete": "org.telegram.messenger", "es_grupo": true }, "prioridad": "resumen" },
       { "si": { "paquete": "com.instagram.android", "categoria": "msg" }, "prioridad": "alta",
         "abrir_con": "microapp:instagram" },
-      { "si": { "paquete": "com.instagram.android" }, "prioridad": "ignorar" }
+      { "si": { "paquete": "com.instagram.android" }, "prioridad": "ignorar" },
+      { "si": { "paquete": "android" }, "prioridad": "ignorar" },
+      { "si": { "paquete": "com.android.systemui" }, "prioridad": "ignorar" }
     ],
     "prioridad_por_defecto": "normal",
     "reaviso": { "minutos": [10, 20, 40], "silencio": "23:00-07:30" },

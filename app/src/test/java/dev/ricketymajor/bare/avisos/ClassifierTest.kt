@@ -61,6 +61,14 @@ class ClassifierTest {
     @Test fun otherInstagramIsIgnored() = assertNull(classify(facts("com.instagram.android"), rules, own))
 
     @Test
+    fun systemNotificationsAreIgnoredButMissedCallsStillCount() { // SPEC M2: `ignorar` system notifications
+        assertNull(priority(facts("android")))
+        assertNull(priority(facts("com.android.systemui")))
+        assertEquals(Priority.HIGH, priority(facts("android", category = MISSED_CALL)))
+        assertEquals(Priority.NORMAL, priority(facts("com.android.shell"))) // synthetic test notifications stay visible
+    }
+
+    @Test
     fun implicitIgnoresComeBeforeRules() {
         assertNull(priority(facts("com.whatsapp", groupSummary = true))) // "N mensajes de M chats"
         assertNull(priority(facts("com.whatsapp", ongoing = true))) // a WhatsApp call in progress is not a chat
