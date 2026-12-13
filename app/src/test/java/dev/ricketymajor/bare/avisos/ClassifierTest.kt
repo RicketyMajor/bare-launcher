@@ -21,7 +21,10 @@ class ClassifierTest {
         ongoing: Boolean = false,
         groupSummary: Boolean = false,
         media: Boolean = false,
-    ) = Facts("k", pkg, null, category, group, false, ongoing, groupSummary, media, 0, null, null, 1)
+    ) = Facts(
+        key = "k", pkg = pkg, category = category, group = group, conversation = false, ongoing = ongoing,
+        groupSummary = groupSummary, media = media, time = 0, sender = null, text = null, messages = 1,
+    )
 
     private fun priority(f: Facts) = classify(f, rules, own)?.priority
 

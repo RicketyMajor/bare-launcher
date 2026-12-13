@@ -13,7 +13,10 @@ class AvisoTest {
     private val high = Classification(Priority.HIGH, null, null)
 
     private fun facts(time: Long, text: String = "t", pkg: String = "com.whatsapp", category: String? = null) =
-        Facts("k", pkg, null, category, false, true, false, false, false, time, "s", text, 1)
+        Facts(
+            key = "k", pkg = pkg, category = category, group = false, conversation = true, ongoing = false,
+            groupSummary = false, media = false, time = time, sender = "s", text = text, messages = 1,
+        )
 
     @Test
     fun newAlertStartsUnseen() {

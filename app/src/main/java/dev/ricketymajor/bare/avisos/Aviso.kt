@@ -83,6 +83,9 @@ interface AvisoDao {
     suspend fun purge(before: Long)
 }
 
+/** Still re-alerts and brings home forward on unlock (design F2). */
+val Aviso.isUnseenHigh: Boolean get() = priority == Priority.HIGH && seenAt == null && resolvedAt == null
+
 fun newAviso(f: Facts, c: Classification, now: Long) = Aviso(
     notifKey = f.key,
     pkg = f.pkg,

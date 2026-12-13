@@ -10,7 +10,6 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import dev.ricketymajor.bare.BareApp
-import dev.ricketymajor.bare.config.Priority
 import dev.ricketymajor.bare.config.RealertRules
 import dev.ricketymajor.bare.home.HomeActivity
 import java.time.Instant
@@ -37,8 +36,7 @@ fun inQuiet(t: LocalTime, q: Pair<LocalTime, LocalTime>?): Boolean {
  */
 fun stepDueAt(a: Aviso, k: Int, minutes: List<Int>): Long = maxOf(a.last, a.arrived) + minutes.take(k + 1).sum() * MINUTE
 
-private fun waiting(a: Aviso, steps: Int) =
-    a.priority == Priority.HIGH && a.seenAt == null && a.resolvedAt == null && a.steps < steps
+private fun waiting(a: Aviso, stepCount: Int) = a.isUnseenHigh && a.steps < stepCount
 
 /** The single alarm (ADR-008): the earliest pending step among unseen `alta` alerts. */
 fun nextAt(pending: List<Aviso>, cfg: RealertRules): Long? =
@@ -62,7 +60,7 @@ fun fire(pending: List<Aviso>, now: Long, cfg: RealertRules, zone: ZoneId): Fire
 
 /** "2 avisos sin ver: gmail, mamá" — who wrote for conversations, the app otherwise. Never the message text. */
 fun realertText(pending: List<Aviso>, appLabel: (String) -> String): String? {
-    val unseen = pending.filter { it.priority == Priority.HIGH && it.seenAt == null && it.resolvedAt == null }
+    val unseen = pending.filter { it.isUnseenHigh }
     if (unseen.isEmpty()) return null
     val names = unseen.sortedByDescending { it.last }
         .map { a -> (if (a.conversation) a.sender else null) ?: a.label ?: appLabel(a.pkg) }
@@ -102,8 +100,6 @@ class RealertNotifier(private val context: Context) {
             },
         )
     }
-
-    fun enabled(): Boolean = nm.areNotificationsEnabled()
 
     fun show(text: String) {
         val open = PendingIntent.getActivity(

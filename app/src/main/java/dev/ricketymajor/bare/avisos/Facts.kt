@@ -16,7 +16,6 @@ const val MISSED_CALL = "missed_call"
 data class Facts(
     val key: String,
     val pkg: String,
-    val channel: String?,
     val category: String?,
     val group: Boolean,
     val conversation: Boolean,
@@ -45,7 +44,6 @@ fun factsOf(sbn: StatusBarNotification, rankingMap: NotificationListenerService.
     return Facts(
         key = sbn.key,
         pkg = sbn.packageName,
-        channel = n.channelId,
         category = n.category,
         group = group,
         conversation = ranking.isConversation || template == "MessagingStyle",

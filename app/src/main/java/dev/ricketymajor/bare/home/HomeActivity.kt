@@ -111,9 +111,9 @@ class HomeActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         resumes++
-        listenerOk = getSystemService(NotificationManager::class.java)
-            .isNotificationListenerAccessGranted(ComponentName(this, AvisosService::class.java))
-        realertsOn = container.avisos.realertsEnabled()
+        val nm = getSystemService(NotificationManager::class.java)
+        listenerOk = nm.isNotificationListenerAccessGranted(ComponentName(this, AvisosService::class.java))
+        realertsOn = nm.areNotificationsEnabled()
         lifecycleScope.launch {
             val since = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
             launches = container.db.launches().countsSince(since).associate { it.pkg to it.n }
@@ -159,7 +159,7 @@ class HomeActivity : ComponentActivity() {
         val shown = remember(pendingAvisos, apps) { groupForHome(pendingAvisos, container::appLabel) }
         val counts = remember(pendingAvisos) { pendingAvisos.filter { it.priority != Priority.SUMMARY }.groupingBy { it.pkg }.eachCount() }
         val alertMode = !typing && shown.groups.isNotEmpty()
-        val openGroup: (Aviso) -> Unit = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" }
+        val openAlert: (Aviso) -> Unit = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" }
         // Design F2: seen = on screen 2 s while home is resumed; stops re-alerts, the row stays amber.
         // ponytail: rows scrolled out of view count as seen too (user OK 2026-11-08); track per-row visibility if lists get long.
         val unseen = remember(shown) { shown.groups.flatMap { it.rows }.filter { it.seenAt == null }.map { it.id } }
@@ -234,7 +234,7 @@ class HomeActivity : ComponentActivity() {
             footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() }
                 ?: OFF.takeUnless { realertsOn },
             focus = focus,
-            middle = if (alertMode) ({ Alerts(shown, openGroup) }) else null,
+            middle = if (alertMode) ({ Alerts(shown, openAlert) }) else null,
             bottom = {
                 if (!typing) {
                     val shortcuts = container.rules.home.shortcuts.filter { it.open == Shortcut.DIAL || it.open in byPkg }
@@ -249,7 +249,7 @@ class HomeActivity : ComponentActivity() {
                 Spacer(Modifier.height(24.dp))
                 if (!typing) {
                     BasicText(if (listenerOk) "sin avisos" else "sin acceso a avisos · :ayuda", style = Tui.Small)
-                    GroupsLine(shown.summary, openGroup)
+                    GroupsLine(shown.summary, openAlert)
                     Spacer(Modifier.height(16.dp))
                     container.rules.home.pinned.mapNotNull(byPkg::get).forEach { app ->
                         TuiItem(app.entry.label.lowercase(), onLongClick = { menu = app }) { open(app) }
@@ -264,14 +264,14 @@ class HomeActivity : ComponentActivity() {
 
     /** SPEC 5.3 alert mode: AVISOS replaces the pinned apps and the metrics line. */
     @Composable
-    private fun Alerts(shown: HomeAvisos, onGroup: (Aviso) -> Unit) {
+    private fun Alerts(shown: HomeAvisos, onOpen: (Aviso) -> Unit) {
         Spacer(Modifier.height(16.dp))
         AvisosBlock(
             shown.groups,
-            onOpen = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" },
+            onOpen = onOpen,
             onLong = { avisoMenu = it },
         )
-        GroupsLine(shown.summary, onGroup)
+        GroupsLine(shown.summary, onOpen)
         Spacer(Modifier.height(16.dp))
         MusicLine()
     }
