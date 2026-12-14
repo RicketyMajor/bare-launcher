@@ -46,5 +46,6 @@ Write-Host @'
 listo. pasos manuales, una sola vez (SPEC 9.3):
   - ajustes › apps › bare › ahorro de batería: sin restricciones
   - recientes: bloquear bare con el candado
+  - ajustes › apps › bare › otros permisos › abrir nuevas ventanas en segundo plano: siempre permitir (ADR-009; solo así persiste al reiniciar)
   - navegación del sistema: 3 botones
 '@
