@@ -65,6 +65,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val MissingPinned = Tui.Item.copy(color = Tui.Secondary)
+
 class HomeActivity : ComponentActivity() {
 
     private val container by lazy { (application as BareApp).container }
@@ -251,8 +253,14 @@ class HomeActivity : ComponentActivity() {
                     BasicText(if (listenerOk) "sin avisos" else "sin acceso a avisos · :ayuda", style = Tui.Small)
                     GroupsLine(shown.summary, openAlert)
                     Spacer(Modifier.height(16.dp))
-                    container.rules.home.pinned.mapNotNull(byPkg::get).forEach { app ->
-                        TuiItem(app.entry.label.lowercase(), onLongClick = { menu = app }) { open(app) }
+                    container.rules.home.pinned.forEach { pkg ->
+                        val app = byPkg[pkg]
+                        if (app != null) {
+                            TuiItem(app.entry.label.lowercase(), onLongClick = { menu = app }) { open(app) }
+                        } else { // design F2 (2026-11-08): keep its slot so nothing below moves
+                            val label = container.appLabel(pkg)
+                            TuiItem(label, style = MissingPinned) { message = "$label no está instalada" }
+                        }
                     }
                     Spacer(Modifier.height(16.dp))
                 }
