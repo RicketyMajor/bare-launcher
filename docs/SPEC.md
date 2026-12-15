@@ -1,6 +1,6 @@
 # Bare — Launcher utilitario minimalista para Android
 
-> Especificación para construir con Claude Code · v0.3 · 8 nov 2026 (v0.3: atajos y apps fijas en inicio; detalle de M2 en `docs/diseno/F2.md`)
+> Especificación para construir con Claude Code · v0.4 · 8 nov 2026 (v0.3: atajos y apps fijas en inicio; v0.4: pantallas avisos/apps y fijas no instaladas en gris; detalle de M2 en `docs/diseno/F2.md`)
 > Proyecto hermano: **Spindle** (reproductor de música local, documento aparte). Son apps independientes: comparten lenguaje visual y se integran solo mediante APIs estándar de Android.
 
 ---
@@ -125,8 +125,10 @@ Basada en lo que el usuario declaró. Se confirma en la Fase 0 con la lista real
   whatsapp
   gmail
   reloj
-  spotify
+  spindle
   banco de chile
+  alba
+  pluxee
 
   ▶ radiohead — nude                2:31/4:15
 
@@ -137,7 +139,7 @@ Basada en lo que el usuario declaró. Se confirma en la Fase 0 con la lista real
   > _
 ```
 
-- **Apps fijas:** una lista fija elegida por el usuario (`inicio.fijas`), nunca ordenada por uso, para que en una emergencia cada app esté siempre en el mismo lugar. Con avisos pendientes, ceden su espacio al bloque de avisos.
+- **Apps fijas:** una lista fija elegida por el usuario (`inicio.fijas`), nunca ordenada por uso, para que en una emergencia cada app esté siempre en el mismo lugar. Una fija no instalada se ve gris en su lugar. Con avisos pendientes, ceden su espacio al bloque de avisos (5.3), y `[ver apps]` las trae de vuelta.
 - **Atajos:** una fila fija sobre la entrada (`inicio.atajos`). `teléfono` abre el marcador para marcar; `cámara` y `qr` abren esas apps. Se ven siempre, también con avisos.
 - Mientras se escribe, las fijas y los atajos se ocultan.
 
@@ -163,6 +165,7 @@ Cuando hay avisos, la pantalla de inicio **es** la pantalla de avisos: ocupan el
 - Tocar una línea abre exactamente esa conversación o email (dispara el `contentIntent` de la notificación, o la micro-app si la regla lo indica) y la marca como vista.
 - Mantener presionada una línea: `descartar` · `responder` (si la notificación lo permite, Fase 6) · `silenciar esta conversación por 1 h`.
 - La línea `grupos` es un resumen: nunca destaca en ámbar ni genera re-avisos.
+- `[ver apps]` (junto a AVISOS) cambia a la pantalla de inicio de 5.2, con una fila `n avisos  [ver avisos]` en vez de `sin avisos`. Solo el usuario cambia de pantalla; un mensaje nuevo no lo mueve. Detalle en `docs/diseno/F2.md`.
 
 ### 5.4 Escribir para abrir
 
@@ -479,7 +482,8 @@ Ejemplo (los IDs de paquete y canales se verifican en la Fase 0):
   },
   "inicio": {
     "fijas": ["com.whatsapp", "com.google.android.gm", "com.android.deskclock",
-              "com.spotify.music", "cl.bancochile.mi_banco"],
+              "dev.ricketymajor.spindle", "cl.bancochile.mi_banco",
+              "org.chromium.webapk.a0eec64c4d4fe59bb_v2", "com.sodexo.consumers.chile"],
     "atajos": [
       { "etiqueta": "teléfono", "abrir": "marcar" },
       { "etiqueta": "cámara",   "abrir": "com.android.camera" },
