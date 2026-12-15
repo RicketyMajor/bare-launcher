@@ -8,7 +8,8 @@
   },
   "inicio": {
     "fijas": ["com.whatsapp", "com.google.android.gm", "com.android.deskclock",
-              "com.spotify.music", "cl.bancochile.mi_banco"],
+              "dev.ricketymajor.spindle", "cl.bancochile.mi_banco",
+              "org.chromium.webapk.a0eec64c4d4fe59bb_v2", "com.sodexo.consumers.chile"],
     "atajos": [
       { "etiqueta": "teléfono", "abrir": "marcar" },
       { "etiqueta": "cámara", "abrir": "com.android.camera" },
@@ -49,6 +50,7 @@
     "com.anthropic.claude": { "modo": "libre" },
     "org.chromium.webapk.a0eec64c4d4fe59bb_v2": { "modo": "libre" },
     "com.linkedin.android": { "modo": "libre" },
+    "dev.ricketymajor.spindle": { "modo": "libre" },
     "com.android.camera": { "modo": "libre", "alias": ["camara"] },
     "com.miui.calculator": { "modo": "libre", "alias": ["calculadora"] },
     "com.android.settings": { "modo": "libre", "alias": ["ajustes", "configuracion"] },
