@@ -27,7 +27,6 @@ private val NormalTitle = Tui.Alert.copy(color = Tui.Text)
  */
 @Composable
 fun AvisosBlock(groups: List<AppGroup>, onOpen: (Aviso) -> Unit, onLong: (Aviso) -> Unit) {
-    BasicText("AVISOS", style = Tui.Small)
     groups.forEach { g ->
         g.rows.forEach { a ->
             Column(

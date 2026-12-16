@@ -1,6 +1,7 @@
 package dev.ricketymajor.bare.home
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -22,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -35,6 +37,18 @@ data class Line(
     val onLongClick: (() -> Unit)? = null,
     val onClick: (() -> Unit)? = null,
 )
+
+/** Design F2 (2026-11-08): `AVISOS  [ver apps]` / `3 avisos  [ver avisos]`; the whole 48 dp row switches screens. */
+@Composable
+fun SwitchRow(text: String, style: TextStyle, action: String, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = Tui.MinTouch).clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        BasicText(text, Modifier.weight(1f), style = style)
+        BasicText(action, style = Tui.Item)
+    }
+}
 
 /** SPEC 5.2–5.4: [top] block, free space (or scrolling [middle]), result lines, [bottom], then the input above the keyboard. */
 @Composable

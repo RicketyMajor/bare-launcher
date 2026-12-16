@@ -66,6 +66,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 private val MissingPinned = Tui.Item.copy(color = Tui.Secondary)
+private val PendingHigh = Tui.Item.copy(color = Tui.Accent)
 
 class HomeActivity : ComponentActivity() {
 
@@ -85,6 +86,7 @@ class HomeActivity : ComponentActivity() {
     private var usageChecked by mutableStateOf(false)
     private var listenerOk by mutableStateOf(true)
     private var realertsOn by mutableStateOf(true)
+    private var showApps by mutableStateOf(false) // design F2 (2026-11-08): only the user switches; not saved
 
     /** Only the debug build has AvisosDebugActivity (src/debug). */
     private val debugScreen by lazy {
@@ -160,7 +162,9 @@ class HomeActivity : ComponentActivity() {
         val pendingAvisos by container.avisos.pending.collectAsState(initial = emptyList())
         val shown = remember(pendingAvisos, apps) { groupForHome(pendingAvisos, container::appLabel) }
         val counts = remember(pendingAvisos) { pendingAvisos.filter { it.priority != Priority.SUMMARY }.groupingBy { it.pkg }.eachCount() }
-        val alertMode = !typing && shown.groups.isNotEmpty()
+        val hasAlerts = shown.groups.isNotEmpty()
+        LaunchedEffect(hasAlerts) { if (!hasAlerts) showApps = false } // no alerts left: the next one opens on avisos
+        val alertMode = !typing && hasAlerts && !showApps
         val openAlert: (Aviso) -> Unit = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" }
         // Design F2: seen = on screen 2 s while home is resumed; stops re-alerts, the row stays amber.
         // ponytail: rows scrolled out of view count as seen too (user OK 2026-11-08); track per-row visibility if lists get long.
@@ -236,7 +240,16 @@ class HomeActivity : ComponentActivity() {
             footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() }
                 ?: OFF.takeUnless { realertsOn },
             focus = focus,
-            middle = if (alertMode) ({ Alerts(shown, openAlert) }) else null,
+            middle = if (alertMode) {
+                {
+                    Alerts(shown, openAlert) {
+                        if (unseen.isNotEmpty()) container.avisos.markSeen(unseen) // tapping it means they were seen
+                        showApps = true
+                    }
+                }
+            } else {
+                null
+            },
             bottom = {
                 if (!typing) {
                     val shortcuts = container.rules.home.shortcuts.filter { it.open == Shortcut.DIAL || it.open in byPkg }
@@ -250,7 +263,15 @@ class HomeActivity : ComponentActivity() {
                 InfoBlock()
                 Spacer(Modifier.height(24.dp))
                 if (!typing) {
-                    BasicText(if (listenerOk) "sin avisos" else "sin acceso a avisos · :ayuda", style = Tui.Small)
+                    if (hasAlerts) {
+                        val n = shown.groups.sumOf { it.rows.size }
+                        val high = shown.groups.any { it.priority == Priority.HIGH }
+                        SwitchRow(if (n == 1) "1 aviso" else "$n avisos", if (high) PendingHigh else Tui.Item, "[ver avisos]") {
+                            showApps = false
+                        }
+                    } else {
+                        BasicText(if (listenerOk) "sin avisos" else "sin acceso a avisos · :ayuda", style = Tui.Small)
+                    }
                     GroupsLine(shown.summary, openAlert)
                     Spacer(Modifier.height(16.dp))
                     container.rules.home.pinned.forEach { pkg ->
@@ -270,10 +291,11 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
-    /** SPEC 5.3 alert mode: AVISOS replaces the pinned apps and the metrics line. */
+    /** SPEC 5.3 alert mode: AVISOS replaces the pinned apps and the metrics line; `[ver apps]` brings them back. */
     @Composable
-    private fun Alerts(shown: HomeAvisos, onOpen: (Aviso) -> Unit) {
+    private fun Alerts(shown: HomeAvisos, onOpen: (Aviso) -> Unit, onApps: () -> Unit) {
         Spacer(Modifier.height(16.dp))
+        SwitchRow("AVISOS", Tui.Small, "[ver apps]", onApps)
         AvisosBlock(
             shown.groups,
             onOpen = onOpen,
