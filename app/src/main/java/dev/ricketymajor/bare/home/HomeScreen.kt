@@ -5,7 +5,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -70,12 +69,13 @@ fun HomeScreen(
             .safeDrawingPadding() // system bars + cutout + IME: edge-to-edge is mandatory at targetSdk 37
             .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
-        top()
         if (middle != null) {
+            top()
             // Alerts take the free space and scroll; the shortcut row and the input stay put.
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { middle() }
         } else {
-            Spacer(Modifier.weight(1f))
+            // Scrolls only when it doesn't fit (7 pinned + grupos + music ≈ 898 of 876 dp, or the keyboard): the input never gets squeezed.
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { top() }
         }
         lines.forEach { line ->
             TuiItem(
