@@ -274,7 +274,8 @@ class HomeActivity : ComponentActivity() {
                     }
                     GroupsLine(shown.summary, openAlert)
                     Spacer(Modifier.height(16.dp))
-                    container.rules.home.pinned.forEach { pkg ->
+                    // ponytail: an empty catalog means "not loaded yet" (a phone always has launchable apps); avoids a grey flash on cold start.
+                    if (apps.isNotEmpty()) container.rules.home.pinned.forEach { pkg ->
                         val app = byPkg[pkg]
                         if (app != null) {
                             TuiItem(app.entry.label.lowercase(), onLongClick = { menu = app }) { open(app) }
