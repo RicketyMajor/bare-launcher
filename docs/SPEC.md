@@ -150,7 +150,7 @@ Cuando hay avisos, la pantalla de inicio **es** la pantalla de avisos: ocupan el
 ```
   02:22 · alarma 07:30 · 64%
 
-  AVISOS
+  AVISOS                     [ver apps]
   gmail        2   canvas: nueva tarea en cálculo ii
                    banco de chile: comprobante de…
   whatsapp     1   mamá: ¿vienes el domingo?
