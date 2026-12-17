@@ -86,7 +86,7 @@ class HomeActivity : ComponentActivity() {
     private var usageChecked by mutableStateOf(false)
     private var listenerOk by mutableStateOf(true)
     private var realertsOn by mutableStateOf(true)
-    private var showApps by mutableStateOf(false) // design F2 (2026-11-08): only the user switches; not saved
+    private var showApps by mutableStateOf(false) // design F2 (2026-11-08): only the user switches; reset when alerts run out; not saved
 
     /** Only the debug build has AvisosDebugActivity (src/debug). */
     private val debugScreen by lazy {
@@ -104,6 +104,10 @@ class HomeActivity : ComponentActivity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0) // re-alerts (design F2); once per creation, no loop
         }
         onBackPressedDispatcher.addCallback(this) { } // back on home does nothing (SPEC 5.5)
+        // No alerts left → the next one opens on avisos. Collected here, not in Compose, which pauses while home is stopped.
+        lifecycleScope.launch {
+            container.avisos.pending.collect { list -> if (list.all { it.priority == Priority.SUMMARY }) showApps = false }
+        }
         setContent { Home() }
     }
 
@@ -163,7 +167,6 @@ class HomeActivity : ComponentActivity() {
         val shown = remember(pendingAvisos, apps) { groupForHome(pendingAvisos, container::appLabel) }
         val counts = remember(pendingAvisos) { pendingAvisos.filter { it.priority != Priority.SUMMARY }.groupingBy { it.pkg }.eachCount() }
         val hasAlerts = shown.groups.isNotEmpty()
-        LaunchedEffect(hasAlerts) { if (!hasAlerts) showApps = false } // no alerts left: the next one opens on avisos
         val alertMode = !typing && hasAlerts && !showApps
         val openAlert: (Aviso) -> Unit = { a -> if (!openAviso(a, container.avisos)) message = "no se pudo abrir ${container.appLabel(a.pkg)}" }
         // Design F2: seen = on screen 2 s while home is resumed; stops re-alerts, the row stays amber.
@@ -240,16 +243,9 @@ class HomeActivity : ComponentActivity() {
             footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() }
                 ?: OFF.takeUnless { realertsOn },
             focus = focus,
-            middle = if (alertMode) {
-                {
-                    Alerts(shown, openAlert) {
-                        if (unseen.isNotEmpty()) container.avisos.markSeen(unseen) // tapping it means they were seen
-                        showApps = true
-                    }
-                }
-            } else {
-                null
-            },
+            middle = if (alertMode) ({
+                Alerts(shown, openAlert) { container.avisos.markSeen(unseen); showApps = true } // tapping it = seen
+            }) else null,
             bottom = {
                 if (!typing) {
                     val shortcuts = container.rules.home.shortcuts.filter { it.open == Shortcut.DIAL || it.open in byPkg }
