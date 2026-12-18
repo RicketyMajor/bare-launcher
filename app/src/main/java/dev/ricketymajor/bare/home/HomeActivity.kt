@@ -273,10 +273,10 @@ class HomeActivity : ComponentActivity() {
                     // ponytail: an empty catalog means "not loaded yet" (a phone always has launchable apps); avoids a grey flash on cold start.
                     if (apps.isNotEmpty()) container.rules.home.pinned.forEach { pkg ->
                         val app = byPkg[pkg]
+                        val label = container.appLabel(pkg) // `nombre` from reglas.json, else the system label
                         if (app != null) {
-                            TuiItem(app.entry.label.lowercase(), onLongClick = { menu = app }) { open(app) }
+                            TuiItem(label, onLongClick = { menu = app }) { open(app) }
                         } else { // design F2 (2026-11-08): keep its slot so nothing below moves
-                            val label = container.appLabel(pkg)
                             TuiItem(label, style = MissingPinned) { message = "$label no está instalada" }
                         }
                     }

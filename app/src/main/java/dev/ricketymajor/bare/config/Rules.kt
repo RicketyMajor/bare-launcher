@@ -88,6 +88,8 @@ data class RealertRules(
 data class AppRule(
     @SerialName("modo") val mode: Mode = Mode.HIDDEN,
     val alias: List<String> = emptyList(),
+    /** Shown instead of the system label (pinned apps, alerts), e.g. `clock` → `reloj`. */
+    @SerialName("nombre") val name: String? = null,
 )
 
 @Serializable

@@ -89,6 +89,16 @@ class RulesTest {
     }
 
     @Test
+    fun bundledDisplayNames() {
+        val apps = RulesLoader.parseOrKeep(bundled, RulesLoader.FALLBACK).rules.apps
+        assertEquals("reloj", apps.getValue("com.android.deskclock").name)
+        assertEquals("banco de chile", apps.getValue("cl.bancochile.mi_banco").name)
+        assertEquals("pluxee", apps.getValue("com.sodexo.consumers.chile").name)
+        assertEquals("alba", apps.getValue("org.chromium.webapk.a0eec64c4d4fe59bb_v2").name)
+        assertEquals(null, apps.getValue("com.google.android.gm").name) // the system label stays when there's no name
+    }
+
+    @Test
     fun homeSectionIsOptional() =
         assertEquals(Home(), RulesLoader.parseOrKeep("""{"version":1}""", RulesLoader.FALLBACK).rules.home)
 }
