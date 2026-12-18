@@ -1,6 +1,6 @@
 # Diseño del bloque Utilidades
 
-> 2026-11-08 · Aprobado por el usuario · Va **después de F2** y antes de F3 · Spec: `docs/SPEC.md` §5.4, D9
+> 2026-11-08 · Aprobado por el usuario (casos borde de U1/U3 resueltos en la sesión 6) · Va **después de F2** y antes de F3 · Spec: `docs/SPEC.md` §5.4, D9
 
 ## Contexto
 
@@ -30,7 +30,7 @@
   - menos unario.
 - **Números:** se acepta coma o punto decimal. El resultado se muestra con coma, con hasta 10 cifras significativas y sin ceros sobrantes.
 - **Pantalla:** una línea `= 14,28` (20 sp, blanco) arriba de los resultados. El pie cambia a `enter: copiar resultado`.
-- **Enter** copia el resultado al portapapeles y muestra `copiado` por 2 s.
+- **Enter** copia el resultado al portapapeles tal como se ve (con coma decimal) y muestra `copiado` por 2 s.
 - **Expresión inválida o incompleta** (`12*`, `(3`, división por cero): no hay línea de resultado, y Enter no hace nada. Un texto con forma de cálculo nunca se guarda como nota.
 - **Unidad:** `search/Calc.kt`, un parser de descenso recursivo con una función pura `evaluate(texto) → Double?`. No se agregan dependencias.
 
@@ -57,11 +57,11 @@
   - se cargan en memoria al iniciar y se refrescan con un `ContentObserver`, sin sondeo;
   - nunca se escriben en Room ni en logs.
 - **Búsqueda:** la misma normalización y el mismo prefijo de palabra que las apps (`search/`).
-  - Los contactos van debajo de las apps, como máximo 3, con el formato `mamá · contacto`.
-  - Un contacto nunca se abre solo.
-- **Acciones:** tocar el contacto, o Enter cuando es lo único que coincide, despliega en línea:
+  - Los contactos van debajo de las apps, como máximo 3, con el formato `mamá · contacto`. Apps y contactos juntos nunca pasan de 6 (SPEC 5.4): con 2 contactos se ven hasta 4 apps. La lista de `:` también se corta en 6.
+  - Un contacto nunca se abre solo, y mientras algún contacto coincide, tampoco se abre sola una app (escribir `ga` para un contacto no abre la Galería).
+- **Acciones:** tocar el contacto, o Enter cuando ninguna app coincide (se toma el primer contacto), despliega en línea:
   - `[llamar]`: `ACTION_DIAL` con el número, sin el permiso `CALL_PHONE`; queda a un toque de llamar;
-  - `[whatsapp]`: `https://wa.me/<número>` con `setPackage("com.whatsapp")`. El número va en formato E.164 (`PhoneNumberUtils.formatNumberToE164(n, "CL")`). Solo aparece si WhatsApp está instalado.
+  - `[whatsapp]`: `https://wa.me/<número>` con `setPackage` del paquete de `inicio.whatsapp` en `reglas.json` (`com.whatsapp`; va en la configuración, no en el código). El número va en formato E.164 (`PhoneNumberUtils.formatNumberToE164(n, "CL")`). Solo aparece si WhatsApp está instalado.
   - Si el contacto tiene varios números, se usa el principal o, si no hay, el primer número móvil.
 - **Nota para F3:** abrir WhatsApp desde `[whatsapp]` ya es un motivo explícito ("escribirle a alguien"), así que no pasa por la pantalla de motivo.
 
