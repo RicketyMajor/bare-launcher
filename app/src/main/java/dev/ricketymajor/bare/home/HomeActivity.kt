@@ -13,6 +13,7 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -56,11 +57,14 @@ import dev.ricketymajor.bare.ui.tui.TuiItem
 import dev.ricketymajor.bare.search.Hit
 import dev.ricketymajor.bare.search.Input
 import dev.ricketymajor.bare.search.Search
+import dev.ricketymajor.bare.search.commandArg
 import dev.ricketymajor.bare.search.evaluate
 import dev.ricketymajor.bare.search.formatResult
 import dev.ricketymajor.bare.search.looksLikeMath
 import dev.ricketymajor.bare.search.matchCommands
+import dev.ricketymajor.bare.search.parseClock
 import dev.ricketymajor.bare.search.parseInput
+import dev.ricketymajor.bare.search.parseMinutes
 import dev.ricketymajor.bare.search.searchApps
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -98,7 +102,12 @@ class HomeActivity : ComponentActivity() {
         Intent().setClassName(this, "dev.ricketymajor.bare.avisos.AvisosDebugActivity")
             .takeIf { it.resolveActivity(packageManager) != null }
     }
-    private val commands by lazy { listOfNotNull(":notas", ":avisos", ":ayuda", debugScreen?.let { ":avisos-debug" }) }
+    private val commands by lazy {
+        listOfNotNull(
+            ":notas", ":avisos", ":ayuda", ":linterna", ":temporizador", ":alarma", ":wifi", ":bluetooth", ":datos",
+            debugScreen?.let { ":avisos-debug" },
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
@@ -191,6 +200,7 @@ class HomeActivity : ComponentActivity() {
             (input as? Input.Query)?.takeIf { math == null }?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
         }
         val matched = (input as? Input.Command)?.let { matchCommands(it.text, commands) }.orEmpty()
+        val arg = (input as? Input.Command)?.text?.let(::commandArg).orEmpty()
         LaunchedEffect(search?.autoOpen) {
             search?.autoOpen?.let { entry -> byId[entry.id]?.let(::open) }
         }
@@ -235,7 +245,7 @@ class HomeActivity : ComponentActivity() {
                     Line(time + hit.app.label.lowercase() + count, onLongClick = { menu = app }) { request(app, hit) }
                 }
             }
-            else -> matched.map { command -> Line(command) { runCommand(command) } }
+            else -> matched.map { command -> Line(command) { runCommand(command, arg) } }
         }
         HomeScreen(
             query = query,
@@ -320,7 +330,7 @@ class HomeActivity : ComponentActivity() {
             is Input.Query -> confirm?.let(::open)
                 ?: search?.hits?.firstOrNull()?.let { hit -> byId[hit.app.id]?.let { request(it, hit) } }
                 ?: saveNote(input.text)
-            is Input.Command -> matched.firstOrNull()?.let(::runCommand)
+            is Input.Command -> matched.firstOrNull()?.let { runCommand(it, commandArg(input.text)) } // same arg as a tap
             is Input.Note -> saveNote(input.text)
         }
     }
@@ -366,14 +376,39 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
-    private fun runCommand(command: String) {
+    /** `arg` = what follows the command's first word; empty → argument commands show their usage. */
+    private fun runCommand(command: String, arg: String = "") {
         query = ""
         when (command) {
             ":notas" -> startActivity(Intent(this, NotasActivity::class.java))
             ":avisos" -> startActivity(Intent(this, AvisosActivity::class.java))
             ":ayuda" -> help = true
             ":avisos-debug" -> debugScreen?.let(::startActivity)
+            ":linterna" -> message = when (container.torch.toggle()) {
+                true -> "linterna encendida"
+                false -> "linterna apagada"
+                null -> "no se pudo usar la linterna"
+            }
+            ":temporizador" -> message = parseMinutes(arg)?.let { m ->
+                if (start(timerIntent(m))) "temporizador de $m min" else "no se pudo crear el temporizador"
+            } ?: "uso: :temporizador <minutos>"
+            ":alarma" -> message = parseClock(arg)?.let { (h, m) ->
+                val hhmm = "%02d:%02d".format(h, m)
+                if (start(alarmIntent(h, m))) "alarma $hhmm" else "no se pudo crear la alarma"
+            } ?: "uso: :alarma HH:MM"
+            ":wifi" -> start(Intent(Settings.Panel.ACTION_WIFI))
+            ":datos" -> start(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+            ":bluetooth" -> start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) // no panel for bluetooth
         }
+    }
+
+    /** Starts a system screen or action; false (and a message) when nothing handles it. */
+    private fun start(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (e: RuntimeException) { // ActivityNotFoundException, SecurityException: never crash home
+        message = "no se pudo abrir"
+        false
     }
 
     private companion object {
@@ -384,6 +419,7 @@ class HomeActivity : ComponentActivity() {
             "escribe para abrir una app · enter abre la primera",
             "n <texto>  guarda una nota · sin resultados, enter también",
             ":notas  notas · :avisos  avisos de 7 días · :ayuda  esta ayuda",
+            ":linterna · :temporizador N · :alarma HH:MM · :wifi · :bluetooth · :datos",
             "mantén presionada una app: info o desinstalar",
             "sin acceso a uso, música o avisos: corre scripts/setup-device.ps1",
             "salida de emergencia: ajustes › apps › apps predeterminadas › pantalla de inicio, o en el pc: adb uninstall dev.ricketymajor.bare",

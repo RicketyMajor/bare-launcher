@@ -8,6 +8,7 @@ import dev.ricketymajor.bare.avisos.RealertNotifier
 import dev.ricketymajor.bare.config.Rules
 import dev.ricketymajor.bare.config.RulesLoader
 import dev.ricketymajor.bare.home.AppCatalog
+import dev.ricketymajor.bare.home.Torch
 import dev.ricketymajor.bare.metrics.UsageReader
 import dev.ricketymajor.bare.notes.Notes
 import dev.ricketymajor.bare.notes.NotesExport
@@ -18,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** Manual DI (CLAUDE.md): everything long-lived is created once, here. */
-class AppContainer(context: Context) {
+class AppContainer(private val context: Context) {
     private val loaded = RulesLoader.parseOrKeep(
         context.assets.open("reglas.json").bufferedReader().use { it.readText() },
         RulesLoader.FALLBACK,
@@ -37,6 +38,9 @@ class AppContainer(context: Context) {
     val notes = Notes(db.notes(), NotesExport(context.contentResolver).takeIf { rules.general.exportNotes })
 
     val usage = UsageReader(context)
+
+    /** Lazy: the camera list is read on the first `:linterna`, never at startup. */
+    val torch by lazy { Torch(context) }
 
     /** Header for an alert without a rule label: the app name, else the package's last segment. */
     fun appLabel(pkg: String): String = rules.apps[pkg]?.name
