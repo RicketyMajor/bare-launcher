@@ -125,13 +125,6 @@ class AppSearchTest {
     }
 
     @Test
-    fun commandsByPrefix() {
-        val commands = listOf(":notas", ":ayuda", ":avisos-debug")
-        assertEquals(listOf(":ayuda", ":avisos-debug"), matchCommands(":a", commands))
-        assertEquals(commands, matchCommands(":", commands))
-    }
-
-    @Test
     fun oneEdit() {
         assertTrue(withinOneEdit("whatsap", "whatsapp")) // deletion
         assertTrue(withinOneEdit("gmial", "gmail")) // adjacent swap

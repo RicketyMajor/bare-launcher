@@ -27,8 +27,6 @@ fun parseInput(raw: String): Input {
     }
 }
 
-fun matchCommands(text: String, commands: List<String>): List<String> = commands.filter { it.startsWith(text) }
-
 const val MAX_RESULTS = 6
 
 /**
