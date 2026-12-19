@@ -3,6 +3,8 @@ package dev.ricketymajor.bare.home
 import android.Manifest
 import android.app.NotificationManager
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -54,6 +56,9 @@ import dev.ricketymajor.bare.ui.tui.TuiItem
 import dev.ricketymajor.bare.search.Hit
 import dev.ricketymajor.bare.search.Input
 import dev.ricketymajor.bare.search.Search
+import dev.ricketymajor.bare.search.evaluate
+import dev.ricketymajor.bare.search.formatResult
+import dev.ricketymajor.bare.search.looksLikeMath
 import dev.ricketymajor.bare.search.matchCommands
 import dev.ricketymajor.bare.search.parseInput
 import dev.ricketymajor.bare.search.searchApps
@@ -160,6 +165,8 @@ class HomeActivity : ComponentActivity() {
         }
 
         val input = parseInput(query)
+        val math = (input as? Input.Query)?.text?.takeIf(::looksLikeMath) // U1: never searched, never a note
+        val result = math?.let(::evaluate)?.let(::formatResult)
         val byId = remember(apps) { apps.associateBy { it.entry.id } }
         val byPkg = remember(apps) { apps.distinctBy { it.entry.pkg }.associateBy { it.entry.pkg } }
         val typing = query.isNotBlank() || confirm != null || menu != null || help
@@ -181,7 +188,7 @@ class HomeActivity : ComponentActivity() {
             }
         }
         val search = remember(query, apps, launches) {
-            (input as? Input.Query)?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
+            (input as? Input.Query)?.takeIf { math == null }?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
         }
         val matched = (input as? Input.Command)?.let { matchCommands(it.text, commands) }.orEmpty()
         LaunchedEffect(search?.autoOpen) {
@@ -220,6 +227,7 @@ class HomeActivity : ComponentActivity() {
                 },
             )
             help -> HELP.map { Line(it, dim = true) }
+            math != null -> listOfNotNull(result?.let { Line("= $it") })
             search != null -> search.hits.mapNotNull { hit ->
                 byId[hit.app.id]?.let { app ->
                     val time = today?.let { "[${hm(it.perApp[hit.app.pkg] ?: 0L)}]  " }.orEmpty()
@@ -238,10 +246,14 @@ class HomeActivity : ComponentActivity() {
                 avisoMenu = null
                 help = false
             },
-            onEnter = { enter(input, search, matched, byId) },
+            onEnter = { if (math != null) result?.let(::copyResult) else enter(input, search, matched, byId) }, // invalid math: nothing
             lines = lines,
-            footer = message ?: container.rulesError?.let { "reglas.json: $it" } ?: HINT.takeIf { query.isNotBlank() }
-                ?: OFF.takeUnless { realertsOn },
+            footer = message ?: container.rulesError?.let { "reglas.json: $it" }
+                ?: when {
+                    math != null -> CALC_HINT.takeIf { result != null }
+                    query.isNotBlank() -> HINT
+                    else -> null
+                } ?: OFF.takeUnless { realertsOn },
             focus = focus,
             middle = if (alertMode) ({
                 Alerts(shown, openAlert) { container.avisos.markSeen(unseen); showApps = true } // tapping it = seen
@@ -323,6 +335,12 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
+    /** U1: Enter copies the result as shown (decimal comma). */
+    private fun copyResult(text: String) {
+        getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("bare", text))
+        message = "copiado"
+    }
+
     private fun request(app: LaunchableApp, hit: Hit) {
         if (hit.hidden) confirm = app else open(app) // SPEC 4.1: `oculta` asks for confirmation
     }
@@ -360,6 +378,7 @@ class HomeActivity : ComponentActivity() {
 
     private companion object {
         const val HINT = "enter: abrir el primero · sin resultados: guardar como nota"
+        const val CALC_HINT = "enter: copiar resultado"
         const val OFF = "re-avisos apagados: falta permiso de notificaciones"
         val HELP = listOf(
             "escribe para abrir una app · enter abre la primera",
