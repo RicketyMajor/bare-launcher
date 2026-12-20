@@ -14,7 +14,7 @@ Full specification (Spanish): [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Status
 
-Phase 2 — notifications: alerts on the home screen, group summary, re-alerts. Phase 1 (home, type-to-open search, notes) is done.
+Everyday utilities: calculator in the search box, flashlight/timer/alarm commands, contacts, next calendar event. Phases 1 (home, type-to-open search, notes) and 2 (alerts on the home screen, group summary, re-alerts) are done.
 
 ## License
 
