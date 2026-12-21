@@ -48,7 +48,22 @@
 - Los comandos aparecen en la lista de `:` y en `:ayuda`.
 - Si el argumento es inválido (`:temporizador`, `:alarma 25:00`), se muestra el uso en gris: `uso: :temporizador <minutos>`.
 - Permiso nuevo: `com.android.alarm.permission.SET_ALARM`, que es normal y se concede al instalar.
-- A verificar en el teléfono: que el Reloj de HyperOS (`com.android.deskclock`) acepte `SET_TIMER` y `SET_ALARM` sin abrir su interfaz.
+- A verificar en el teléfono: que el Reloj de HyperOS (`com.android.deskclock`) acepte `SET_TIMER` y `SET_ALARM` sin abrir su interfaz. **Verificado el 2026-11-08:** los acepta sin abrirla y sin selector.
+
+### Próxima alarma del Reloj (agregado el 2026-11-08)
+
+Hallazgo en el teléfono: el Reloj de HyperOS registra cada alarma **tres veces** como "próxima alarma" del sistema: 1 h antes, 15 min antes y a la hora real, todas con el mismo `showIntent`. Un temporizador se registra una vez, a la hora en que termina. Android solo expone la más cercana. Por eso `:alarma 23:58` se veía primero como `alarma 22:58`, luego como `alarma 23:43`, y un temporizador salía como `alarma`.
+
+El Reloj guarda la alarma real en el ajuste del sistema `next_alarm_clock_formatted` (`Sun 23:58`). Cuando el Reloj creó la próxima alarma:
+- si la hora del ajuste es igual a la próxima alarma + 0, 15 o 60 min → `alarma <hora del ajuste>`;
+- si no coincide → `temporizador HH:MM`, con la hora en que termina;
+- si el ajuste no se puede leer (Android 12+ restringe ajustes ocultos; se verifica al instalar) → como antes, `alarma HH:MM`.
+
+El paquete, el nombre del ajuste y los adelantos van en `reglas.json` (`inicio.reloj`). La línea se recalcula con `ACTION_NEXT_ALARM_CLOCK_CHANGED` y con el `ACTION_TIME_TICK` que ya existe, porque el Reloj puede escribir el ajuste después del broadcast.
+
+Límites:
+- solo formato de 24 h (el del teléfono);
+- un temporizador que termina justo 15 o 60 min antes de una alarma se muestra como esa alarma.
 
 ## U3 — Contactos (D9)
 
@@ -97,6 +112,7 @@ Si se niega uno, esa utilidad simplemente no aparece: sin contactos en los resul
   - expresiones inválidas → `null`;
   - detección de "parece cálculo".
 - **Comandos con argumentos:** parseo de `:temporizador N` y `:alarma HH:MM`, incluidos los inválidos.
+- **Próxima alarma del Reloj:** alarma real con cada adelanto, temporizador, ajuste ilegible y otras apps.
 - **Contactos:** búsqueda por prefijo con contactos de prueba y número E.164.
 - **Próximo evento:** formato de la línea (hoy, mañana, recorte) y que se oculte la alarma creada por el calendario.
 
