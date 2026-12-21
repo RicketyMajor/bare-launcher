@@ -12,6 +12,7 @@ import dev.ricketymajor.bare.home.Torch
 import dev.ricketymajor.bare.metrics.UsageReader
 import dev.ricketymajor.bare.notes.Notes
 import dev.ricketymajor.bare.notes.NotesExport
+import dev.ricketymajor.bare.search.ContactsSource
 import dev.ricketymajor.bare.search.Launch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,9 @@ class AppContainer(private val context: Context) {
 
     /** Lazy: the camera list is read on the first `:linterna`, never at startup. */
     val torch by lazy { Torch(context) }
+
+    /** U3: in memory only; loads once READ_CONTACTS is granted (`start()` from onResume). */
+    val contacts = ContactsSource(context, scope)
 
     /** Header for an alert without a rule label: the app name, else the package's last segment. */
     fun appLabel(pkg: String): String = rules.apps[pkg]?.name

@@ -32,6 +32,8 @@ data class Home(
     @SerialName("fijas") val pinned: List<String> = emptyList(),
     @SerialName("atajos") val shortcuts: List<Shortcut> = emptyList(),
     @SerialName("reloj") val clock: ClockRule = ClockRule(),
+    /** U3 `[whatsapp]`: the app that opens `wa.me` links (config, CLAUDE.md). */
+    @SerialName("whatsapp") val whatsapp: String? = null,
 )
 
 /** The system clock app: where it keeps its real next alarm, and how early it registers each one (utilidades.md). */

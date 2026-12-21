@@ -14,6 +14,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.telephony.PhoneNumberUtils
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -54,8 +55,10 @@ import dev.ricketymajor.bare.metrics.metricsLine
 import dev.ricketymajor.bare.notes.NotasActivity
 import dev.ricketymajor.bare.ui.tui.Tui
 import dev.ricketymajor.bare.ui.tui.TuiItem
+import dev.ricketymajor.bare.search.Contact
 import dev.ricketymajor.bare.search.Hit
 import dev.ricketymajor.bare.search.Input
+import dev.ricketymajor.bare.search.MAX_RESULTS
 import dev.ricketymajor.bare.search.Search
 import dev.ricketymajor.bare.search.commandArg
 import dev.ricketymajor.bare.search.evaluate
@@ -66,6 +69,7 @@ import dev.ricketymajor.bare.search.parseClock
 import dev.ricketymajor.bare.search.parseInput
 import dev.ricketymajor.bare.search.parseMinutes
 import dev.ricketymajor.bare.search.searchApps
+import dev.ricketymajor.bare.search.searchContacts
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -87,6 +91,7 @@ class HomeActivity : ComponentActivity() {
     private var confirm by mutableStateOf<LaunchableApp?>(null)
     private var menu by mutableStateOf<LaunchableApp?>(null)
     private var avisoMenu by mutableStateOf<Aviso?>(null)
+    private var contactMenu by mutableStateOf<Contact?>(null)
     private var help by mutableStateOf(false)
     private var resets by mutableIntStateOf(0)
     private var resumes by mutableIntStateOf(0)
@@ -112,11 +117,12 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)
-        if (Build.VERSION.SDK_INT >= 33 &&
-            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0) // re-alerts (design F2); once per creation, no loop
-        }
+        val wanted = listOfNotNull(
+            Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 }, // re-alerts (design F2)
+            Manifest.permission.READ_CONTACTS, // U3; denied = no contacts in results
+        )
+        val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 0) // once per creation, no loop
         onBackPressedDispatcher.addCallback(this) { } // back on home does nothing (SPEC 5.5)
         // No alerts left → the next one opens on avisos. Collected here, not in Compose, which pauses while home is stopped.
         lifecycleScope.launch {
@@ -136,6 +142,7 @@ class HomeActivity : ComponentActivity() {
         val nm = getSystemService(NotificationManager::class.java)
         listenerOk = nm.isNotificationListenerAccessGranted(ComponentName(this, AvisosService::class.java))
         realertsOn = nm.areNotificationsEnabled()
+        container.contacts.start() // no-op once started; runs again after the permission dialog closes
         lifecycleScope.launch {
             val since = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
             launches = container.db.launches().countsSince(since).associate { it.pkg to it.n }
@@ -158,6 +165,7 @@ class HomeActivity : ComponentActivity() {
                 confirm = null
                 menu = null
                 avisoMenu = null
+                contactMenu = null
                 help = false
                 focusManager.clearFocus()
                 keyboard?.hide()
@@ -178,7 +186,7 @@ class HomeActivity : ComponentActivity() {
         val result = math?.let(::evaluate)?.let(::formatResult)
         val byId = remember(apps) { apps.associateBy { it.entry.id } }
         val byPkg = remember(apps) { apps.distinctBy { it.entry.pkg }.associateBy { it.entry.pkg } }
-        val typing = query.isNotBlank() || confirm != null || menu != null || help
+        val typing = query.isNotBlank() || confirm != null || menu != null || contactMenu != null || help
         val pendingAvisos by container.avisos.pending.collectAsState(initial = emptyList())
         val shown = remember(pendingAvisos, apps) { groupForHome(pendingAvisos, container::appLabel) }
         val counts = remember(pendingAvisos) { pendingAvisos.filter { it.priority != Priority.SUMMARY }.groupingBy { it.pkg }.eachCount() }
@@ -199,15 +207,21 @@ class HomeActivity : ComponentActivity() {
         val search = remember(query, apps, launches) {
             (input as? Input.Query)?.takeIf { math == null }?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
         }
+        val contacts by container.contacts.contacts.collectAsState()
+        val contactHits = remember(query, contacts) {
+            (input as? Input.Query)?.takeIf { math == null }?.let { searchContacts(it.text, contacts) }.orEmpty()
+        }
         val matched = (input as? Input.Command)?.let { matchCommands(it.text, commands) }.orEmpty()
         val arg = (input as? Input.Command)?.text?.let(::commandArg).orEmpty()
-        LaunchedEffect(search?.autoOpen) {
-            search?.autoOpen?.let { entry -> byId[entry.id]?.let(::open) }
+        // U3: a contact never auto-opens, and while one matches an app doesn't either.
+        LaunchedEffect(search?.autoOpen, contactHits.isEmpty()) {
+            search?.autoOpen?.takeIf { contactHits.isEmpty() }?.let { entry -> byId[entry.id]?.let(::open) }
         }
 
         val pending = confirm
         val target = menu
         val alert = avisoMenu
+        val person = contactMenu
         val lines = when {
             alert != null -> listOf(
                 Line(container.appLabel(alert.pkg), dim = true),
@@ -218,6 +232,21 @@ class HomeActivity : ComponentActivity() {
                 Line("[descartar]") {
                     avisoMenu = null
                     container.avisos.dismiss(alert)
+                },
+            )
+            person != null -> listOfNotNull(
+                Line(person.name.lowercase(), dim = true),
+                Line("[llamar]") {
+                    contactMenu = null
+                    dialNumber(person.number)
+                },
+                container.rules.home.whatsapp?.takeIf { it in byPkg }?.let { pkg ->
+                    whatsappUri(person.number)?.let { uri ->
+                        Line("[whatsapp]") {
+                            contactMenu = null
+                            openWhatsapp(uri, pkg)
+                        }
+                    }
                 },
             )
             pending != null -> listOf(
@@ -236,15 +265,16 @@ class HomeActivity : ComponentActivity() {
                     startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", target.entry.pkg, null)))
                 },
             )
-            help -> HELP.map { Line(it, dim = true) }
+            help -> (HELP + listOfNotNull(NO_CONTACTS.takeIf { !contactsGranted() })).map { Line(it, dim = true) }
             math != null -> listOfNotNull(result?.let { Line("= $it") })
-            search != null -> search.hits.mapNotNull { hit ->
+            // SPEC 5.4: ≤ 6 lines, apps first, then contacts (U3).
+            search != null -> search.hits.take(MAX_RESULTS - contactHits.size).mapNotNull { hit ->
                 byId[hit.app.id]?.let { app ->
                     val time = today?.let { "[${hm(it.perApp[hit.app.pkg] ?: 0L)}]  " }.orEmpty()
                     val count = counts[hit.app.pkg]?.let { " ($it)" }.orEmpty() // SPEC 5.4
                     Line(time + hit.app.label.lowercase() + count, onLongClick = { menu = app }) { request(app, hit) }
                 }
-            }
+            } + contactHits.map { c -> Line("${c.name.lowercase()} · contacto") { contactMenu = c } }
             else -> matched.map { command -> Line(command) { runCommand(command, arg) } }
         }
         HomeScreen(
@@ -254,9 +284,10 @@ class HomeActivity : ComponentActivity() {
                 confirm = null
                 menu = null
                 avisoMenu = null
+                contactMenu = null
                 help = false
             },
-            onEnter = { if (math != null) result?.let(::copyResult) else enter(input, search, matched, byId) }, // invalid math: nothing
+            onEnter = { if (math != null) result?.let(::copyResult) else enter(input, search, contactHits, matched, byId) }, // invalid math: nothing
             lines = lines,
             footer = message ?: container.rulesError?.let { "reglas.json: $it" }
                 ?: when {
@@ -325,10 +356,11 @@ class HomeActivity : ComponentActivity() {
         MusicLine()
     }
 
-    private fun enter(input: Input, search: Search?, matched: List<String>, byId: Map<String, LaunchableApp>) {
+    private fun enter(input: Input, search: Search?, contactHits: List<Contact>, matched: List<String>, byId: Map<String, LaunchableApp>) {
         when (input) {
             is Input.Query -> confirm?.let(::open)
                 ?: search?.hits?.firstOrNull()?.let { hit -> byId[hit.app.id]?.let { request(it, hit) } }
+                ?: contactHits.firstOrNull()?.let { contactMenu = it } // a contact name never becomes a note
                 ?: saveNote(input.text)
             is Input.Command -> matched.firstOrNull()?.let { runCommand(it, commandArg(input.text)) } // same arg as a tap
             is Input.Note -> saveNote(input.text)
@@ -411,12 +443,27 @@ class HomeActivity : ComponentActivity() {
         false
     }
 
+    /** U3 `[llamar]`: dial pad with the number, one tap from calling, no CALL_PHONE. */
+    private fun dialNumber(number: String) = start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+
+    /** U3 `[whatsapp]`: wa.me needs E.164 digits without '+'. ponytail: region CL is the user's; config if Bare leaves Chile. */
+    private fun whatsappUri(number: String): Uri? =
+        PhoneNumberUtils.formatNumberToE164(number, "CL")?.let { Uri.parse("https://wa.me/${it.removePrefix("+")}") }
+
+    private fun openWhatsapp(uri: Uri, pkg: String) {
+        start(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)) // explicit package: no chooser, no browser
+    }
+
+    private fun contactsGranted() = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
     private companion object {
         const val HINT = "enter: abrir el primero · sin resultados: guardar como nota"
         const val CALC_HINT = "enter: copiar resultado"
         const val OFF = "re-avisos apagados: falta permiso de notificaciones"
+        const val NO_CONTACTS = "sin contactos: ajustes › apps › bare › permisos"
         val HELP = listOf(
             "escribe para abrir una app · enter abre la primera",
+            "escribe un nombre: contactos con [llamar] [whatsapp]",
             "n <texto>  guarda una nota · sin resultados, enter también",
             ":notas  notas · :avisos  avisos de 7 días · :ayuda  esta ayuda",
             ":linterna · :temporizador N · :alarma HH:MM · :wifi · :bluetooth · :datos",
