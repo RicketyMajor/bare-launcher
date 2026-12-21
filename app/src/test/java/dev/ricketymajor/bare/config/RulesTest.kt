@@ -86,6 +86,7 @@ class RulesTest {
         assertEquals(listOf("teléfono", "cámara", "qr"), home.shortcuts.map { it.label })
         assertEquals(Shortcut.DIAL, home.shortcuts.first().open)
         assertEquals("com.gamma.scan", home.shortcuts.last().open)
+        assertEquals(ClockRule("com.android.deskclock", "next_alarm_clock_formatted", listOf(15, 60)), home.clock)
     }
 
     @Test

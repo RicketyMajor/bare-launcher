@@ -31,6 +31,15 @@ data class General(
 data class Home(
     @SerialName("fijas") val pinned: List<String> = emptyList(),
     @SerialName("atajos") val shortcuts: List<Shortcut> = emptyList(),
+    @SerialName("reloj") val clock: ClockRule = ClockRule(),
+)
+
+/** The system clock app: where it keeps its real next alarm, and how early it registers each one (utilidades.md). */
+@Serializable
+data class ClockRule(
+    @SerialName("paquete") val pkg: String = "",
+    @SerialName("ajuste") val setting: String = "",
+    @SerialName("adelantos_min") val leadMinutes: List<Int> = emptyList(),
 )
 
 /** [open] is a package name, or [DIAL] for the dial pad. */

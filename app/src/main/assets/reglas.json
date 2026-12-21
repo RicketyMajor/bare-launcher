@@ -14,7 +14,8 @@
       { "etiqueta": "teléfono", "abrir": "marcar" },
       { "etiqueta": "cámara", "abrir": "com.android.camera" },
       { "etiqueta": "qr", "abrir": "com.gamma.scan" }
-    ]
+    ],
+    "reloj": { "paquete": "com.android.deskclock", "ajuste": "next_alarm_clock_formatted", "adelantos_min": [15, 60] }
   },
   "avisos": {
     "reglas": [

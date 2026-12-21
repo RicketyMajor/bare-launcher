@@ -276,9 +276,9 @@ class HomeActivity : ComponentActivity() {
             },
         ) {
             if (alertMode) {
-                InfoBlock(compact = true)
+                InfoBlock(container.rules.home.clock, compact = true)
             } else {
-                InfoBlock()
+                InfoBlock(container.rules.home.clock)
                 Spacer(Modifier.height(24.dp))
                 if (!typing) {
                     if (hasAlerts) {
