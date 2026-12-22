@@ -1,11 +1,15 @@
 package dev.ricketymajor.bare.home
 
+import android.Manifest
 import android.app.AlarmManager
 import android.content.BroadcastReceiver
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.PackageManager
 import android.os.BatteryManager
+import android.provider.CalendarContract
 import android.provider.Settings
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
@@ -34,12 +38,60 @@ private val DATE = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", EsCl)
 
 fun formatDate(date: LocalDate): String = DATE.format(date)
 
-fun infoLine(nextAlarm: String?, battery: Int): String =
-    listOfNotNull(nextAlarm, "batería $battery%").joinToString(" · ")
+/** ponytail: columns that fit at 393 dp minus 48 dp margins (JetBrains Mono ≈ 0.6 em); re-measure on another phone. */
+const val INFO_COLS = 40   // 14 sp info line
+const val COMPACT_COLS = 28 // 20 sp compact line
 
-/** Alert mode (SPEC 5.3): "02:22 · evento 21:20 · 64%". */
-fun compactInfo(time: String, nextAlarm: String?, battery: Int): String =
-    listOfNotNull(time, nextAlarm, "$battery%").joinToString(" · ")
+/** U4: the next calendar event that hasn't started, within 24 h, not all-day. */
+data class NextEvent(val start: ZonedDateTime, val title: String)
+
+/** "21:20 cálculo ii" / "mañana 09:00 cálculo ii", title cut with "…" to [cols]; null when < 3 title chars fit. */
+fun eventText(e: NextEvent, now: ZonedDateTime, cols: Int): String? {
+    val head = (if (e.start.toLocalDate() == now.toLocalDate()) "" else "mañana ") + CLOCK.format(e.start) + " "
+    val room = cols - head.length
+    val title = e.title.lowercase()
+    return when {
+        title.length <= room -> head + title
+        room < 3 -> null
+        else -> head + title.take(room - 1) + "…"
+    }
+}
+
+/** U4: the calendar's own "alarm" (an event reminder) is hidden once the event itself is shown. */
+private fun visibleAlarm(alarm: String?, eventShown: Boolean) = alarm?.takeUnless { eventShown && it.startsWith("evento ") }
+
+/** Room for the event assumes the calendar alarm is hidden: that's exactly when the event shows, so it never overflows. */
+private fun withEvent(event: NextEvent?, now: ZonedDateTime, cols: Int, rest: (Boolean) -> List<String>): String {
+    val shown = event?.let { e -> eventText(e, now, cols - rest(true).joinToString(" · ").length - 3) }
+    return (listOfNotNull(shown) + rest(shown != null)).joinToString(" · ")
+}
+
+fun infoLine(event: NextEvent?, nextAlarm: String?, battery: Int, now: ZonedDateTime, cols: Int = INFO_COLS): String =
+    withEvent(event, now, cols) { shown -> listOfNotNull(visibleAlarm(nextAlarm, shown), "batería $battery%") }
+
+/** Alert mode (SPEC 5.3): "02:22 · 21:20 cálculo… · 64%". */
+fun compactInfo(time: String, event: NextEvent?, nextAlarm: String?, battery: Int, now: ZonedDateTime, cols: Int = COMPACT_COLS): String {
+    val line = withEvent(event, now, cols - time.length - 3) { shown -> listOfNotNull(visibleAlarm(nextAlarm, shown), "$battery%") }
+    return "$time · $line"
+}
+
+/** U4: first non-all-day event of a visible calendar starting in [now, now + 24 h]; null without READ_CALENDAR. */
+fun queryNextEvent(context: Context, now: ZonedDateTime): NextEvent? {
+    if (context.checkSelfPermission(Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return null
+    val begin = now.toInstant().toEpochMilli()
+    val uri = CalendarContract.Instances.CONTENT_URI.buildUpon()
+        .also { ContentUris.appendId(it, begin); ContentUris.appendId(it, begin + 24 * 60 * 60 * 1000L) }.build()
+    return context.contentResolver.query(
+        uri,
+        arrayOf(CalendarContract.Instances.BEGIN, CalendarContract.Instances.TITLE),
+        "${CalendarContract.Instances.ALL_DAY} = 0 AND ${CalendarContract.Instances.VISIBLE} = 1 AND ${CalendarContract.Instances.BEGIN} >= ?",
+        arrayOf(begin.toString()),
+        "${CalendarContract.Instances.BEGIN} ASC",
+    )?.use { c ->
+        if (!c.moveToFirst()) null
+        else NextEvent(Instant.ofEpochMilli(c.getLong(0)).atZone(ZoneId.systemDefault()), c.getString(1).orEmpty())
+    }
+}
 
 /**
  * Android only exposes the next "alarm clock", whoever set it; HyperOS's calendar provider sets
@@ -76,12 +128,12 @@ fun InfoBlock(clock: ClockRule, compact: Boolean = false) {
         it.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
     if (compact) {
-        BasicText(compactInfo(CLOCK.format(now), alarm, battery), style = Tui.Item)
+        BasicText(compactInfo(CLOCK.format(now), null, alarm, battery, now), style = Tui.Item)
         return
     }
     BasicText(CLOCK.format(now), style = Tui.Clock)
     BasicText(formatDate(now.toLocalDate()), style = Tui.Item)
-    BasicText(infoLine(alarm, battery), Modifier.padding(top = 4.dp), style = Tui.Small)
+    BasicText(infoLine(null, alarm, battery, now), Modifier.padding(top = 4.dp), style = Tui.Small)
 }
 
 private fun nextAlarm(context: Context, clock: ClockRule): String? =
