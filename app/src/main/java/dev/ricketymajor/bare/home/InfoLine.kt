@@ -8,17 +8,23 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.database.ContentObserver
 import android.os.BatteryManager
+import android.os.Handler
+import android.os.Looper
 import android.provider.CalendarContract
 import android.provider.Settings
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -32,6 +38,8 @@ import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private val CLOCK = DateTimeFormatter.ofPattern("HH:mm")
 private val DATE = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", EsCl)
@@ -127,13 +135,42 @@ fun InfoBlock(clock: ClockRule, compact: Boolean = false) {
     val battery by broadcastState(Intent.ACTION_BATTERY_CHANGED) {
         it.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
+    val event = nextEvent(now)
     if (compact) {
-        BasicText(compactInfo(CLOCK.format(now), null, alarm, battery, now), style = Tui.Item)
+        BasicText(compactInfo(CLOCK.format(now), event, alarm, battery, now), style = Tui.Item)
         return
     }
     BasicText(CLOCK.format(now), style = Tui.Clock)
     BasicText(formatDate(now.toLocalDate()), style = Tui.Item)
-    BasicText(infoLine(null, alarm, battery, now), Modifier.padding(top = 4.dp), style = Tui.Small)
+    BasicText(infoLine(event, alarm, battery, now), Modifier.padding(top = 4.dp), style = Tui.Small)
+}
+
+/**
+ * U4: re-queried on calendar changes (ContentObserver), once the shown event starts, on the first grant
+ * and every hour (the 24 h window slides), all off the TIME_TICK that already recomposes [InfoBlock].
+ */
+@Composable
+fun nextEvent(now: ZonedDateTime): NextEvent? {
+    val context = LocalContext.current
+    val granted = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+    var changes by remember { mutableIntStateOf(0) }
+    var event by remember { mutableStateOf<NextEvent?>(null) }
+    DisposableEffect(granted) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                changes++
+            }
+        }
+        val registered = granted && runCatching {
+            context.contentResolver.registerContentObserver(CalendarContract.CONTENT_URI, true, observer)
+        }.isSuccess
+        onDispose { if (registered) context.contentResolver.unregisterContentObserver(observer) }
+    }
+    val started = event?.let { !now.isBefore(it.start) } ?: false
+    LaunchedEffect(granted, changes, started, now.hour) {
+        event = withContext(Dispatchers.IO) { queryNextEvent(context, ZonedDateTime.now()) }
+    }
+    return event
 }
 
 private fun nextAlarm(context: Context, clock: ClockRule): String? =

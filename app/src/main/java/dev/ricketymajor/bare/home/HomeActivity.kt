@@ -120,6 +120,7 @@ class HomeActivity : ComponentActivity() {
         val wanted = listOfNotNull(
             Manifest.permission.POST_NOTIFICATIONS.takeIf { Build.VERSION.SDK_INT >= 33 }, // re-alerts (design F2)
             Manifest.permission.READ_CONTACTS, // U3; denied = no contacts in results
+            Manifest.permission.READ_CALENDAR, // U4; denied = no event line
         )
         val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 0) // once per creation, no loop
@@ -265,7 +266,7 @@ class HomeActivity : ComponentActivity() {
                     startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", target.entry.pkg, null)))
                 },
             )
-            help -> (HELP + listOfNotNull(NO_CONTACTS.takeIf { !contactsGranted() })).map { Line(it, dim = true) }
+            help -> (HELP + listOfNotNull(NO_PERMISSION.takeIf { !granted(Manifest.permission.READ_CONTACTS) || !granted(Manifest.permission.READ_CALENDAR) })).map { Line(it, dim = true) }
             math != null -> listOfNotNull(result?.let { Line("= $it") })
             // SPEC 5.4: ≤ 6 lines, apps first, then contacts (U3).
             search != null -> search.hits.take(MAX_RESULTS - contactHits.size).mapNotNull { hit ->
@@ -454,13 +455,13 @@ class HomeActivity : ComponentActivity() {
         start(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)) // explicit package: no chooser, no browser
     }
 
-    private fun contactsGranted() = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    private fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     private companion object {
         const val HINT = "enter: abrir el primero · sin resultados: guardar como nota"
         const val CALC_HINT = "enter: copiar resultado"
         const val OFF = "re-avisos apagados: falta permiso de notificaciones"
-        const val NO_CONTACTS = "sin contactos: ajustes › apps › bare › permisos"
+        const val NO_PERMISSION = "sin contactos o evento: ajustes › apps › bare › permisos"
         val HELP = listOf(
             "escribe para abrir una app · enter abre la primera",
             "escribe un nombre: contactos con [llamar] [whatsapp]",
