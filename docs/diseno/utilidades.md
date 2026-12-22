@@ -74,24 +74,26 @@ Límites:
 - **Búsqueda:** la misma normalización y el mismo prefijo de palabra que las apps (`search/`).
   - Los contactos van debajo de las apps, como máximo 3, con el formato `mamá · contacto`. Apps y contactos juntos nunca pasan de 6 (SPEC 5.4): con 2 contactos se ven hasta 4 apps. La lista de `:` también se corta en 6.
   - Un contacto nunca se abre solo, y mientras algún contacto coincide, tampoco se abre sola una app (escribir `ga` para un contacto no abre la Galería).
-- **Acciones:** tocar el contacto, o Enter cuando ninguna app coincide (se toma el primer contacto), despliega en línea:
+- **Acciones:** tocar el contacto, o Enter cuando ninguna app coincide **por prefijo** (se toma el primer contacto), despliega en línea:
   - `[llamar]`: `ACTION_DIAL` con el número, sin el permiso `CALL_PHONE`; queda a un toque de llamar;
-  - `[whatsapp]`: `https://wa.me/<número>` con `setPackage` del paquete de `inicio.whatsapp` en `reglas.json` (`com.whatsapp`; va en la configuración, no en el código). El número va en formato E.164 (`PhoneNumberUtils.formatNumberToE164(n, "CL")`). Solo aparece si WhatsApp está instalado.
+  - `[whatsapp]`: el enlace `https://wa.me/<número>` con `setPackage`; el paquete y el enlace van en `inicio.whatsapp` de `reglas.json` (`{ "paquete": "com.whatsapp", "enlace": "https://wa.me/" }`; configuración, no código). El número va en formato E.164 (`PhoneNumberUtils.formatNumberToE164(n, "CL")`). Solo aparece si WhatsApp está instalado.
   - Si el contacto tiene varios números, se usa el principal o, si no hay, el primer número móvil.
+- **Enter** (revisión del 2026-11-09): una app que coincide por prefijo se abre; si no hay, se despliega el primer contacto; si tampoco hay contacto, se abre la app que coincide de forma aproximada; si nada coincide, se guarda una nota. Antes, una coincidencia aproximada (`ana` → `canvas`) le ganaba al contacto.
 - **Nota para F3:** abrir WhatsApp desde `[whatsapp]` ya es un motivo explícito ("escribirle a alguien"), así que no pasa por la pantalla de motivo.
 
 ## U4 — Próximo evento
 
 - **Fuente:** `CalendarContract.Instances` en `[ahora, ahora + 24 h]`, de los calendarios visibles, sin los eventos de día completo. Se toma el primero que no ha empezado.
-- **Línea de info:**
-  - `21:20 cálculo ii · alarma 07:30 · batería 64%`;
+- **Línea propia** (revisión del 2026-11-09): en la pantalla normal el evento va en su propia línea de 14 sp, bajo la línea de info:
+  - `alarma 07:30 · batería 64%`, y debajo `21:20 cálculo ii`;
   - si es mañana, `mañana 09:00 …`;
-  - el título se recorta para que la línea quepa.
+  - el título se recorta para caber en la línea (40 columnas).
+  - Antes iba dentro de la línea de info, pero con una alarma puesta (Alarmy registra una casi siempre) le quedaban 11 columnas: `21:20 cálc…`, y un evento de mañana no cabía.
 - **Próxima alarma:** cuando la "próxima alarma" la creó el calendario (`creatorPackage` con "calendar", ver `alarmText` en `home/InfoLine.kt`), se oculta, porque el evento ya tiene su lugar. `alarma` queda solo para alarmas reales.
 - **Actualización:**
   - un `ContentObserver` sobre `CalendarContract.CONTENT_URI`;
-  - además, se vuelve a consultar en el `ACTION_TIME_TICK` que ya existe, pero solo cuando pasa la hora del evento mostrado.
-- **Línea compacta** (con avisos): `02:22 · 21:20 cálculo… · 64%`.
+  - además, con el `ACTION_TIME_TICK` que ya existe se vuelve a consultar cuando pasa la hora del evento mostrado, al conceder el permiso por primera vez y cada hora (la ventana de 24 h avanza).
+- **Línea compacta** (con avisos): `02:22 · 21:20 cálculo… · 64%`, solo si cabe; si no, se omite.
 
 ## Permisos
 
