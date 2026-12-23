@@ -2,7 +2,6 @@ package dev.ricketymajor.bare.home
 
 import android.content.Context
 import android.content.Intent
-import android.hardware.camera2.CameraAccessException
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.provider.AlarmClock
@@ -10,9 +9,9 @@ import android.provider.AlarmClock
 /** U2 `:linterna`: no permission needed. The state comes from TorchCallback, because another app may toggle it too. */
 class Torch(context: Context) {
     private val cm = context.getSystemService(CameraManager::class.java)
-    private val id: String? = cm.cameraIdList.firstOrNull {
-        cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
-    }
+    private val id: String? = runCatching { // CameraAccessException when the camera service is down: no flash, never a crash
+        cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true }
+    }.getOrNull()
     // ponytail: the callback's first report is posted, so the very first toggle assumes "off"; if the torch
     // was already on from quick settings it stays on and says so, and the next `:linterna` turns it off.
     private var on = false
@@ -33,7 +32,7 @@ class Torch(context: Context) {
         return try {
             cm.setTorchMode(flash, !on)
             !on
-        } catch (e: CameraAccessException) {
+        } catch (e: Exception) { // CameraAccessException (busy), IllegalArgumentException: never crash home
             null
         }
     }

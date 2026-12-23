@@ -168,7 +168,7 @@ fun nextEvent(now: ZonedDateTime): NextEvent? {
     }
     val started = event?.let { !now.isBefore(it.start) } ?: false
     LaunchedEffect(granted, changes, started, now.hour) {
-        event = withContext(Dispatchers.IO) { queryNextEvent(context, ZonedDateTime.now()) }
+        event = withContext(Dispatchers.IO) { runCatching { queryNextEvent(context, ZonedDateTime.now()) }.getOrNull() } // never crash home
     }
     return event
 }

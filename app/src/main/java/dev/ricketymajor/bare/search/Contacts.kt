@@ -11,6 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 const val MAX_CONTACTS = 3
 
@@ -52,8 +54,12 @@ class ContactsSource(private val context: Context, private val scope: CoroutineS
         reload()
     }
 
+    private val loading = Mutex() // a sync burst fires many changes: reloads finish in order
+
     private fun reload() {
-        scope.launch(Dispatchers.IO) { _contacts.value = load() }
+        scope.launch(Dispatchers.IO) {
+            loading.withLock { runCatching { load() }.onSuccess { _contacts.value = it } } // provider errors keep the old list
+        }
     }
 
     private fun load(): List<Contact> {
