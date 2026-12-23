@@ -123,7 +123,7 @@ private val HH_MM = Regex("""(\d{1,2}):(\d{2})""")
 
 /** SPEC 5.2 top block: clock, Spanish date, next alarm, battery; one line when [compact] (5.3). Broadcast-driven only. */
 @Composable
-fun InfoBlock(clock: ClockRule, compact: Boolean = false) {
+fun InfoBlock(clock: ClockRule, event: NextEvent?, compact: Boolean = false) {
     val now by broadcastState(
         Intent.ACTION_TIME_TICK,
         Intent.ACTION_TIME_CHANGED,
@@ -135,7 +135,6 @@ fun InfoBlock(clock: ClockRule, compact: Boolean = false) {
     val battery by broadcastState(Intent.ACTION_BATTERY_CHANGED) {
         it.getSystemService(BatteryManager::class.java).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
     }
-    val event = nextEvent(now)
     if (compact) {
         BasicText(compactInfo(CLOCK.format(now), event, alarm, battery, now), style = Tui.Item)
         return
@@ -147,11 +146,13 @@ fun InfoBlock(clock: ClockRule, compact: Boolean = false) {
 
 /**
  * U4: re-queried on calendar changes (ContentObserver), once the shown event starts, on the first grant
- * and every hour (the 24 h window slides), all off the TIME_TICK that already recomposes [InfoBlock].
+ * and every hour (the 24 h window slides), all off TIME_TICK. Called once from home, above both screens,
+ * so switching alerts ↔ apps keeps the event instead of re-querying it from null.
  */
 @Composable
-fun nextEvent(now: ZonedDateTime): NextEvent? {
+fun nextEvent(): NextEvent? {
     val context = LocalContext.current
+    val now by broadcastState(Intent.ACTION_TIME_TICK, Intent.ACTION_TIME_CHANGED, Intent.ACTION_SCREEN_ON) { ZonedDateTime.now() }
     val granted = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
     var changes by remember { mutableIntStateOf(0) }
     var event by remember { mutableStateOf<NextEvent?>(null) }

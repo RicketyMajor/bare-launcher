@@ -219,6 +219,7 @@ class HomeActivity : ComponentActivity() {
             search?.autoOpen?.takeIf { contactHits.isEmpty() }?.let { entry -> byId[entry.id]?.let(::open) }
         }
 
+        val event = nextEvent() // one call for both screens (no flicker on switch)
         val pending = confirm
         val target = menu
         val alert = avisoMenu
@@ -308,9 +309,9 @@ class HomeActivity : ComponentActivity() {
             },
         ) {
             if (alertMode) {
-                InfoBlock(container.rules.home.clock, compact = true)
+                InfoBlock(container.rules.home.clock, event, compact = true)
             } else {
-                InfoBlock(container.rules.home.clock)
+                InfoBlock(container.rules.home.clock, event)
                 Spacer(Modifier.height(24.dp))
                 if (!typing) {
                     if (hasAlerts) {
