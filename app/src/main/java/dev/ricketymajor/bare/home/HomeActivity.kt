@@ -411,7 +411,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     /** `arg` = what follows the command's first word; empty → argument commands show their usage. */
-    private fun runCommand(command: String, arg: String = "") {
+    private fun runCommand(command: String, arg: String) {
         query = ""
         when (command) {
             ":notas" -> startActivity(Intent(this, NotasActivity::class.java))
@@ -429,7 +429,7 @@ class HomeActivity : ComponentActivity() {
             ":alarma" -> message = parseClock(arg)?.let { (h, m) ->
                 val hhmm = "%02d:%02d".format(h, m)
                 if (start(alarmIntent(h, m))) "alarma $hhmm" else "no se pudo crear la alarma"
-            } ?: "uso: :alarma HH:MM"
+            } ?: "uso: :alarma hh:mm"
             ":wifi" -> start(Intent(Settings.Panel.ACTION_WIFI))
             ":datos" -> start(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
             ":bluetooth" -> start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) // no panel for bluetooth
@@ -468,7 +468,7 @@ class HomeActivity : ComponentActivity() {
             "escribe un nombre: contactos con [llamar] [whatsapp]",
             "n <texto>  guarda una nota · sin resultados, enter también",
             ":notas  notas · :avisos  avisos de 7 días · :ayuda  esta ayuda",
-            ":linterna · :temporizador N · :alarma HH:MM · :wifi · :bluetooth · :datos",
+            ":linterna · :temporizador n · :alarma hh:mm · :wifi · :bluetooth · :datos",
             "mantén presionada una app: info o desinstalar",
             "sin acceso a uso, música o avisos: corre scripts/setup-device.ps1",
             "salida de emergencia: ajustes › apps › apps predeterminadas › pantalla de inicio, o en el pc: adb uninstall dev.ricketymajor.bare",

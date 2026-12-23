@@ -28,14 +28,14 @@ data class PhoneRow(val number: String, val primary: Boolean, val mobile: Boolea
 fun pickNumber(rows: List<PhoneRow>): String =
     (rows.firstOrNull { it.primary } ?: rows.firstOrNull { it.mobile } ?: rows.first()).number
 
-/** U3: same normalization and word prefix as apps (SPEC 5.4), alphabetical, at most [max]. */
-fun searchContacts(query: String, contacts: List<Contact>, max: Int = MAX_CONTACTS): List<Contact> {
+/** U3: same normalization and word prefix as apps (SPEC 5.4), alphabetical, at most [MAX_CONTACTS]. */
+fun searchContacts(query: String, contacts: List<Contact>): List<Contact> {
     val q = normalize(query.trim())
     if (q.isEmpty()) return emptyList()
     return contacts
         .filter { c -> c.key.split(' ').any { it.startsWith(q) } }
         .sortedBy { it.key }
-        .take(max)
+        .take(MAX_CONTACTS)
 }
 
 /** Loads once READ_CONTACTS is granted ([start] from onResume), then refreshes on a ContentObserver; never polls. */

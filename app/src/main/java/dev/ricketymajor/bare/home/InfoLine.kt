@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.config.ClockRule
+import dev.ricketymajor.bare.search.parseClock
 import dev.ricketymajor.bare.ui.tui.EsCl
 import dev.ricketymajor.bare.ui.tui.Tui
 import java.time.Instant
@@ -114,12 +115,10 @@ fun alarmText(trigger: LocalTime, creatorPackage: String?, clock: ClockRule = Cl
     val time = CLOCK.format(at)
     if (creatorPackage?.contains("calendar") == true) return "evento $time"
     if (creatorPackage != clock.pkg || clockSetting == null) return "alarma $time"
-    val real = HH_MM.find(clockSetting)?.destructured?.let { (h, m) -> runCatching { LocalTime.of(h.toInt(), m.toInt()) }.getOrNull() }
+    val real = parseClock(clockSetting.substringAfterLast(' '))?.let { (h, m) -> LocalTime.of(h, m) } // "Sun 23:58"
     return if (real != null && (listOf(0) + clock.leadMinutes).any { at.plusMinutes(it.toLong()) == real }) "alarma ${CLOCK.format(real)}"
     else "temporizador $time"
 }
-
-private val HH_MM = Regex("""(\d{1,2}):(\d{2})""")
 
 /** SPEC 5.2 top block: clock, Spanish date, next alarm, battery; one line when [compact] (5.3). Broadcast-driven only. */
 @Composable
