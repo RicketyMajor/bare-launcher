@@ -360,9 +360,11 @@ class HomeActivity : ComponentActivity() {
 
     private fun enter(input: Input, search: Search?, contactHits: List<Contact>, matched: List<String>, byId: Map<String, LaunchableApp>) {
         when (input) {
+            // U3 (review 2026-11-09): prefix app → first contact → loose app match → note
             is Input.Query -> confirm?.let(::open)
-                ?: search?.hits?.firstOrNull()?.let { hit -> byId[hit.app.id]?.let { request(it, hit) } }
+                ?: search?.hits?.firstOrNull { it.prefix }?.let { hit -> byId[hit.app.id]?.let { request(it, hit) } }
                 ?: contactHits.firstOrNull()?.let { contactMenu = it } // a contact name never becomes a note
+                ?: search?.hits?.firstOrNull()?.let { hit -> byId[hit.app.id]?.let { request(it, hit) } }
                 ?: saveNote(input.text)
             is Input.Command -> matched.firstOrNull()?.let { runCommand(it, commandArg(input.text)) } // same arg as a tap
             is Input.Note -> saveNote(input.text)

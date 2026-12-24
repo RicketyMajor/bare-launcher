@@ -7,7 +7,8 @@ import kotlin.math.abs
 /** A launchable activity without Android types, so search stays a pure JVM-testable function. */
 data class AppEntry(val id: String, val pkg: String, val label: String)
 
-data class Hit(val app: AppEntry, val hidden: Boolean)
+/** [prefix]: name, word or alias prefix (or a hidden app's exact name); false for subsequence/typo matches. */
+data class Hit(val app: AppEntry, val hidden: Boolean, val prefix: Boolean)
 
 data class Search(val hits: List<Hit>, val autoOpen: AppEntry?)
 
@@ -52,7 +53,7 @@ fun searchApps(query: String, apps: List<AppEntry>, rules: Rules, launches: Map<
     )
     val prefixMatches = ranked.filter { it.tier == 0 && !it.hidden }
     val auto = prefixMatches.singleOrNull()?.app?.takeIf { rules.general.autoOpenUnique && q.length >= 2 }
-    return Search(ranked.take(MAX_RESULTS).map { Hit(it.app, it.hidden) }, auto)
+    return Search(ranked.take(MAX_RESULTS).map { Hit(it.app, it.hidden, prefix = it.tier == 0) }, auto)
 }
 
 private class Ranked(val app: AppEntry, val name: String, val hidden: Boolean, val tier: Int, val score: Int)

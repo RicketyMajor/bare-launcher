@@ -62,6 +62,12 @@ class AppSearchTest {
     @Test fun subsequenceWhenNoPrefix() = assertEquals(listOf("WhatsApp"), labels("wap"))
 
     @Test
+    fun hitsTellPrefixFromLooseMatches() { // U3 Enter: a contact beats a loose app match
+        assertTrue(searchApps("ban", all, rules, emptyMap()).hits.single().prefix)
+        assertFalse(searchApps("wap", all, rules, emptyMap()).hits.single().prefix)
+    }
+
+    @Test
     fun oneTypoFromFourLetters() {
         assertEquals(listOf("Gmail"), labels("gmial"))
         assertEquals(listOf("Telegram"), labels("telegarm"))
