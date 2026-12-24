@@ -242,11 +242,11 @@ class HomeActivity : ComponentActivity() {
                     contactMenu = null
                     dialNumber(person.number)
                 },
-                container.rules.home.whatsapp?.takeIf { it in byPkg }?.let { pkg ->
-                    whatsappUri(person.number)?.let { uri ->
+                container.rules.home.whatsapp?.takeIf { it.pkg in byPkg }?.let { wa ->
+                    whatsappUri(person.number, wa.link)?.let { uri ->
                         Line("[whatsapp]") {
                             contactMenu = null
-                            openWhatsapp(uri, pkg)
+                            openWhatsapp(uri, wa.pkg)
                         }
                     }
                 },
@@ -450,9 +450,9 @@ class HomeActivity : ComponentActivity() {
     /** U3 `[llamar]`: dial pad with the number, one tap from calling, no CALL_PHONE. */
     private fun dialNumber(number: String) = start(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
 
-    /** U3 `[whatsapp]`: wa.me needs E.164 digits without '+'. ponytail: region CL is the user's; config if Bare leaves Chile. */
-    private fun whatsappUri(number: String): Uri? =
-        PhoneNumberUtils.formatNumberToE164(number, "CL")?.let { Uri.parse("https://wa.me/${it.removePrefix("+")}") }
+    /** U3 `[whatsapp]`: the link takes E.164 digits without '+'. ponytail: region CL is the user's; config if Bare leaves Chile. */
+    private fun whatsappUri(number: String, link: String): Uri? =
+        PhoneNumberUtils.formatNumberToE164(number, "CL")?.let { Uri.parse(link + it.removePrefix("+")) }
 
     private fun openWhatsapp(uri: Uri, pkg: String) {
         start(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)) // explicit package: no chooser, no browser

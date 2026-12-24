@@ -32,8 +32,15 @@ data class Home(
     @SerialName("fijas") val pinned: List<String> = emptyList(),
     @SerialName("atajos") val shortcuts: List<Shortcut> = emptyList(),
     @SerialName("reloj") val clock: ClockRule = ClockRule(),
-    /** U3 `[whatsapp]`: the app that opens `wa.me` links (config, CLAUDE.md). */
-    @SerialName("whatsapp") val whatsapp: String? = null,
+    /** U3 `[whatsapp]`: the app and its chat link (third-party route: config, CLAUDE.md). */
+    @SerialName("whatsapp") val whatsapp: WhatsappRule? = null,
+)
+
+/** U3: `link` + E.164 digits opens a chat in `pkg`, e.g. `https://wa.me/56911111111`. */
+@Serializable
+data class WhatsappRule(
+    @SerialName("paquete") val pkg: String,
+    @SerialName("enlace") val link: String,
 )
 
 /** The system clock app: where it keeps its real next alarm, and how early it registers each one (utilidades.md). */
