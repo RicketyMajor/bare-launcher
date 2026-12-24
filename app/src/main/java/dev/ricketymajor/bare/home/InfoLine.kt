@@ -48,7 +48,7 @@ private val DATE = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", EsCl)
 fun formatDate(date: LocalDate): String = DATE.format(date)
 
 /** ponytail: columns that fit at 393 dp minus 48 dp margins (JetBrains Mono ≈ 0.6 em); re-measure on another phone. */
-const val INFO_COLS = 40   // 14 sp info line
+const val INFO_COLS = 40   // 14 sp event line
 const val COMPACT_COLS = 28 // 20 sp compact line
 
 /** U4: the next calendar event that hasn't started, within 24 h, not all-day. */
@@ -75,8 +75,9 @@ private fun withEvent(event: NextEvent?, now: ZonedDateTime, cols: Int, rest: (B
     return (listOfNotNull(shown) + rest(shown != null)).joinToString(" · ")
 }
 
-fun infoLine(event: NextEvent?, nextAlarm: String?, battery: Int, now: ZonedDateTime, cols: Int = INFO_COLS): String =
-    withEvent(event, now, cols) { shown -> listOfNotNull(visibleAlarm(nextAlarm, shown), "batería $battery%") }
+/** "alarma 07:30 · batería 64%"; the event has its own line below (review 2026-11-09: it didn't fit here). */
+fun infoLine(nextAlarm: String?, battery: Int, eventShown: Boolean = false): String =
+    listOfNotNull(visibleAlarm(nextAlarm, eventShown), "batería $battery%").joinToString(" · ")
 
 /** Alert mode (SPEC 5.3): "02:22 · 21:20 cálculo… · 64%". */
 fun compactInfo(time: String, event: NextEvent?, nextAlarm: String?, battery: Int, now: ZonedDateTime, cols: Int = COMPACT_COLS): String {
@@ -140,7 +141,9 @@ fun InfoBlock(clock: ClockRule, event: NextEvent?, compact: Boolean = false) {
     }
     BasicText(CLOCK.format(now), style = Tui.Clock)
     BasicText(formatDate(now.toLocalDate()), style = Tui.Item)
-    BasicText(infoLine(event, alarm, battery, now), Modifier.padding(top = 4.dp), style = Tui.Small)
+    val eventLine = event?.let { eventText(it, now, INFO_COLS) }
+    BasicText(infoLine(alarm, battery, eventShown = eventLine != null), Modifier.padding(top = 4.dp), style = Tui.Small)
+    eventLine?.let { BasicText(it, style = Tui.Small) }
 }
 
 /**

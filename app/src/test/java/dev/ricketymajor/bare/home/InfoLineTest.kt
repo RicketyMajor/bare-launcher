@@ -19,29 +19,29 @@ class InfoLineTest {
 
     @Test
     fun nextAlarmOnlyWhenSet() {
-        assertEquals("alarma 07:30 · batería 64%", infoLine(null, "alarma 07:30", 64, now))
-        assertEquals("batería 64%", infoLine(null, null, 64, now))
+        assertEquals("alarma 07:30 · batería 64%", infoLine("alarma 07:30", 64))
+        assertEquals("batería 64%", infoLine(null, 64))
     }
 
     @Test
-    fun eventTodayAndTomorrow() {
-        assertEquals("21:20 cálculo ii · alarma 07:30 · batería 64%", infoLine(today, "alarma 07:30", 64, now, cols = 60))
-        assertEquals("mañana 09:00 cálculo ii · batería 64%", infoLine(tomorrow, null, 64, now, cols = 60))
+    fun eventOnItsOwnLineTodayAndTomorrow() {
+        assertEquals("21:20 cálculo ii", eventText(today, now, INFO_COLS))
+        assertEquals("mañana 09:00 cálculo ii", eventText(tomorrow, now, INFO_COLS))
     }
 
     @Test
     fun calendarAlarmHiddenOnlyWhenTheEventIsShown() {
-        assertEquals("21:20 cálculo ii · batería 64%", infoLine(today, "evento 21:20", 64, now, cols = 60))
-        assertEquals("evento 21:20 · batería 64%", infoLine(null, "evento 21:20", 64, now)) // no calendar permission
+        assertEquals("batería 64%", infoLine("evento 21:20", 64, eventShown = true))
+        assertEquals("alarma 07:30 · batería 64%", infoLine("alarma 07:30", 64, eventShown = true))
+        assertEquals("evento 21:20 · batería 64%", infoLine("evento 21:20", 64)) // no event line (no permission, none in 24 h)
     }
 
     @Test
     fun titleIsCutToFit() {
-        // event room = cols - "batería 64%" (11) - " · " (3); "21:20 " takes 6
-        assertEquals("21:20 cálculo ii · batería 64%", infoLine(today, null, 64, now, cols = 30))   // fits exactly
-        assertEquals("21:20 cálculo… · batería 64%", infoLine(today, null, 64, now, cols = 28))    // cut with …
-        assertEquals(30, infoLine(NextEvent(today.start, "una reunión muy larga de verdad"), null, 64, now, cols = 30).length)
-        assertEquals("batería 64%", infoLine(today, null, 64, now, cols = 22))                     // < 3 title chars: omitted
+        assertEquals("21:20 cálculo ii", eventText(today, now, 16))   // fits exactly
+        assertEquals("21:20 cálculo…", eventText(today, now, 14))     // cut with …
+        assertEquals(INFO_COLS, eventText(NextEvent(tomorrow.start, "una reunión muy larga de verdad, de verdad"), now, INFO_COLS)!!.length)
+        assertEquals(null, eventText(today, now, 8))                  // < 3 title chars: omitted
     }
 
     @Test
