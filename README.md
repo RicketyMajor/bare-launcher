@@ -14,7 +14,7 @@ Full specification (Spanish): [`docs/SPEC.md`](docs/SPEC.md).
 
 ## Status
 
-Everyday utilities: calculator in the search box, flashlight/timer/alarm commands, contacts, next calendar event. Phases 1 (home, type-to-open search, notes) and 2 (alerts on the home screen, group summary, re-alerts) are done.
+Phases 1 (home, type-to-open search, notes) and 2 (alerts on the home screen, group summary, re-alerts) are done, and so are the everyday utilities (calculator in the search box, flashlight/timer/alarm commands, contacts, next calendar event). Next: phase 3, friction for habit apps.
 
 ## License
 
