@@ -133,3 +133,34 @@ Un commit por hito. 📲 = se instala.
 7. 📲 Contactos en los resultados, con `[llamar] [whatsapp]`.
 8. Próximo evento: consulta y formato, con tests.
 9. 📲 Próximo evento en la línea de info y verificación.
+
+## Resultados en el teléfono (2026-11-08 → 09)
+
+Builds de las Tareas 5, 7 y 9 instalados con `scripts/setup-device.ps1`. Para los nombres de contacto y los títulos de eventos reales nunca se imprimió el texto: los prefijos se armaron dentro del script y solo se mostraron conteos y marcadores. El único evento impreso fue el de prueba, `prueba bare`.
+
+| # | Prueba | Resultado |
+|---|---|---|
+| U1 | Calculadora | **sí**: `12*1,19` → `= 14,28`, y Enter copia y muestra `copiado`; con `12*` no aparece la línea y Enter no hace nada |
+| U2 | `:linterna` | **sí**: `linterna encendida` / `apagada`, confirmado en el log de la cámara |
+| U2 | `:temporizador N` / `:alarma HH:MM` | **sí**: solo los maneja `com.android.deskclock`, sin selector y sin abrir su interfaz (`EXTRA_SKIP_UI`). Bare queda al frente y el temporizador sonó al minuto |
+| U2 | `:wifi` / `:datos` / `:bluetooth` | **sí**: `MiuiSettingsPanelActivity` (los dos paneles) y `BluetoothSettingsActivity`; Atrás vuelve a Bare |
+| U2 | Próxima alarma del Reloj (5b) | **sí**: `alarma 23:58` mientras la próxima alarma del sistema era 23:43; Bare puede leer el ajuste `next_alarm_clock_formatted`. Con `:temporizador 2` se ve `temporizador 23:30` |
+| U3 | Contactos en los resultados | **sí**: con 15 prefijos, nunca más de 6 líneas (`contactos=2 apps=4`, `contactos=3 apps=3`). Con 1 app y algún contacto no se abre nada solo; `ga` sin contactos abre la Galería |
+| U3 | `[llamar]` / `[whatsapp]` | **sí**: el marcador (`GoogleDialtactsActivity`) se abre con el número, sin llamar; WhatsApp va de `ContactPicker` a `Conversation`, y el usuario confirmó el chat. Tras mover el enlace a `reglas.json` no se volvió a probar en el teléfono (el usuario lo decidió; el camino no cambió y los tests lo cubren) |
+| U3 | Enter con un prefijo que solo calza con contactos | **sí**: 2 contactos y 0 apps → Enter despliega `[llamar] [whatsapp]`, y Bare sigue al frente |
+| U4 | Línea propia del evento | **sí**: `21:00 prueba bare`, bajo `batería 65%`; no se ve `evento HH:MM` |
+| U4 | Línea compacta (modo avisos) | **sí**: `20:31 · 21:00 prueba … · 65%`, con el título recortado a 28 columnas |
+| U4 | Borrar el evento | **sí**: la línea desaparece en menos de 1 s, sin volver a abrir inicio (es la misma actividad: ContentObserver) |
+| U4 | `mañana HH:MM` | no se probó en el teléfono (cubierto por tests unitarios) |
+| — | `:ayuda` | **sí**: muestra `:alarma hh:mm` y `n <texto>`. La línea de permisos sale solo si falta un permiso |
+
+Hallazgos y cambios durante el bloque:
+- **El Reloj de HyperOS registra cada alarma tres veces** (1 h antes, 15 min antes y a la hora real). Ver "Próxima alarma del Reloj", que se agregó por esto (Tarea 5b).
+- **Revisión antes del cierre** (`code-review` + `ponytail-review`, 2026-11-09):
+  - inicio no se cae si fallan la cámara, los contactos o el calendario;
+  - un solo `nextEvent()`, para evitar el parpadeo;
+  - `hh:mm` y `n` en minúsculas;
+  - Enter: app por prefijo → contacto → app aproximada → nota;
+  - el evento en su propia línea;
+  - el enlace de WhatsApp en `reglas.json`.
+- **El recordatorio de Google Calendar** (30 min antes) entra a inicio como aviso `calendar · …`. El usuario lo quiere así.
