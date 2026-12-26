@@ -2,6 +2,27 @@
 
 Formato ADR corto: contexto · decisión · alternativas · consecuencias. Más reciente arriba.
 
+## ADR-011 — `ajustes.json` encima del `reglas.json` del APK
+
+- **Contexto:**
+  - F3 permite editar en el teléfono los modos de las apps, las esperas, los perfiles de Instagram (D4), las fijas y los atajos.
+  - Hasta ahora `reglas.json` iba en el APK, en solo lectura (ADR-006). Cada build suele agregarle reglas nuevas (en las utilidades llegaron `inicio.reloj` e `inicio.whatsapp`).
+  - El @ del perfil de Instagram nunca va al repo.
+- **Decisión:**
+  - `reglas.json` sigue en el APK y es la base.
+  - Los cambios del usuario van en `files/ajustes.json`, con solo las claves editables: `modos` (app por app, solo el modo), `espera_motivo_s`, `espera_relajar_min`, `perfiles_instagram`, `fijas`, `atajos` y el `pendiente` de la espera para relajar.
+  - Al cargar, Bare aplica `ajustes.json` encima de la base y obtiene las reglas efectivas (`StateFlow<Rules>` en `AppContainer`).
+  - Se exporta `Documents/Bare/ajustes.json` por MediaStore (como las notas, ADR-007) y se importa con el selector del sistema (`ACTION_OPEN_DOCUMENT`); ninguno de los dos pide permisos.
+  - Si `ajustes.json` no se puede leer, se usan solo las reglas del APK y se muestra el error.
+- **Alternativas:**
+  - Copiar `reglas.json` al teléfono en el primer arranque y editar esa copia (lo que decía la SPEC §7): las reglas nuevas de builds futuros no llegarían sin mezclarlas a mano, y una funcionalidad podría quedar muda sin aviso.
+  - Guardar los ajustes en Room: rompe "reglas como datos" (principio 6) y complica exportar.
+  - Un editor del JSON completo en el teléfono: fácil de romper desde un teclado de teléfono.
+- **Consecuencias:**
+  - Los alias, nombres, reglas de avisos y del reloj siguen editándose solo en el repo.
+  - Exportar entrega `ajustes.json`, no el `reglas.json` completo.
+  - Una app de `modos` que se desinstala se conserva en el archivo, y vuelve con su modo si se reinstala.
+
 ## ADR-010 — Avisos en Room como única fuente de verdad, sin respaldo de Android
 
 - **Contexto:**
