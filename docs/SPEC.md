@@ -1,6 +1,6 @@
 # Bare — Launcher utilitario minimalista para Android
 
-> Especificación para construir con Claude Code · v0.4 · 8 nov 2026 (v0.3: atajos y apps fijas en inicio; v0.4: pantallas avisos/apps y fijas no instaladas en gris; detalle de M2 en `docs/diseno/F2.md`)
+> Especificación para construir con Claude Code · v0.5 · 9 nov 2026 (v0.3: atajos y apps fijas en inicio; v0.4: pantallas avisos/apps y fijas no instaladas en gris; v0.5: fricción según `docs/diseno/F3.md`; detalle de M2 en `docs/diseno/F2.md`)
 > Proyecto hermano: **Spindle** (reproductor de música local, documento aparte). Son apps independientes: comparten lenguaje visual y se integran solo mediante APIs estándar de Android.
 
 ---
@@ -42,7 +42,7 @@ Señales de éxito (el propio launcher las muestra, ver M3):
 2. **Fricción solo cuando no hay motivo.** Abrir WhatsApp o Instagram con un mensaje nuevo es usar una herramienta; abrirlos sin nada pendiente es un hábito. El launcher distingue ambos casos.
 3. **Nada importante se bloquea.** Las notificaciones nunca se pierden: se ordenan, agrupan y destacan.
 4. **Texto, negro, monoespaciado.** Sin íconos, imágenes ni animaciones decorativas.
-5. **Relajar cuesta, endurecer es inmediato.** Todo cambio de configuración que afloje reglas (desbloquear un sitio, pasar una app a "libre", desactivar el filtro) entra en vigor tras una espera (por defecto 10 min) y puede cancelarse en ese lapso. Los cambios que endurecen aplican al instante.
+5. **Relajar cuesta, endurecer es inmediato.** Todo cambio de configuración que afloje reglas (desbloquear un sitio, pasar una app a "libre", desactivar el filtro) queda pendiente durante una espera (por defecto 10 min) y después hay que confirmarlo (`[aplicar]`, que vale 1 h); se puede cancelar en todo momento. Los cambios que endurecen aplican al instante.
 6. **Reglas como datos.** Todo lo que depende de apps de terceros (canales de notificación, rutas de Instagram y YouTube, dominios, CSS inyectado) vive en archivos de configuración, no en el código. Cuando WhatsApp, Instagram o YouTube cambien, se ajusta la configuración sin recompilar.
 7. **Local y privado.** Sin cuentas propias, sin analítica, sin telemetría. La única red que usa la app es la de las micro-apps y el reenvío de DNS.
 8. **No es una cárcel.** El objetivo es que el camino fácil sea el bueno, no impedirle al usuario controlar su teléfono. Nada de administrador de dispositivo ni trucos para impedir la desinstalación.
@@ -279,7 +279,7 @@ El módulo más importante para el usuario: el teléfono no debe ser una distrac
 
 ```
   whatsapp
-  no tienes mensajes nuevos.
+  no tienes avisos nuevos.
 
   ¿para qué lo abres?
   › escribirle a alguien
@@ -291,15 +291,16 @@ El módulo más importante para el usuario: el teléfono no debe ser una distrac
 
 - `nada en particular` vuelve a inicio de inmediato.
 - Las otras opciones habilitan `abrir` tras `motivo.espera_segundos` (por defecto 5).
-- Si la app tiene avisos pendientes, se abre directo, sin pantalla de motivo.
+- Las opciones son por app (`motivo.por_app`), con un valor por defecto (`motivo.opciones`); `nada en particular` siempre va al final. Detalle en `docs/diseno/F3.md`.
+- Si la app tiene avisos pendientes (un bloque `alta` o `normal`; el resumen de grupos no cuenta), se abre directo, sin pantalla de motivo.
 - Cada apertura queda registrada localmente: app, hora, con o sin avisos, motivo elegido.
 
 **Métricas** (con `UsageStatsManager`):
 
 - Tiempo en primer plano hoy por app (incluido el tiempo dentro de cada micro-app), que se muestra como `[h:mm]` en los resultados de búsqueda.
 - Desbloqueos de hoy (eventos `KEYGUARD_HIDDEN`), que se muestran en la línea de inicio.
-- Aperturas con y sin motivo de las apps `con-motivo`.
-- **Evasiones:** veces que una app `con-motivo` o `bloqueada` pasó a primer plano sin venir del launcher ni de un aviso (p. ej., la app oficial de Instagram abierta desde la tienda o desde recientes). Solo se muestra; es el dato que decidirá si hace falta el guardia de accesibilidad.
+- Aperturas con y sin motivo de las apps `con-motivo`. En inicio se ven las veces que hoy se eligió `nada en particular`: `hoy: 23 desbloqueos · 95 min · 2 sin motivo · 1 evasión` (cada parte nueva, solo si es > 0).
+- **Evasiones:** veces que una app `con-motivo` o `bloqueada` pasó a primer plano sin venir del launcher ni de un aviso (p. ej., la app oficial de Instagram abierta desde la tienda o desde recientes). No cuenta si esa app tenía un aviso pendiente (por ejemplo, al tocarla en la bandeja del sistema). Solo se muestra; es el dato que decidirá si hace falta el guardia de accesibilidad.
 - `:semana` muestra una tabla en texto con los últimos 7 días: desbloqueos, tiempo total, top 5 apps, aperturas sin motivo y evasiones.
 - Sin rachas, puntos, metas ni notificaciones sobre métricas. Los datos se muestran, no se juzgan.
 
@@ -465,7 +466,8 @@ El usuario quiere que los sitios de redes sociales (y otros que él agregue) no 
 
 ## 7. Configuración: `reglas.json`
 
-- Se guarda en el almacenamiento interno de la app. Se edita desde `:ajustes` (interfaz de texto simple) y se puede exportar e importar en `Documents/Bare/reglas.json`.
+- Va dentro del APK. Lo que el usuario cambia desde `:ajustes` (modos de las apps, esperas, perfiles de Instagram, fijas y atajos) se guarda aparte, en `ajustes.json` (almacenamiento interno), y se aplica encima al cargar (ADR-011). Así las reglas nuevas de cada build llegan sin pisar los cambios del usuario.
+- `ajustes.json` se exporta a `Documents/Bare/ajustes.json` y se importa con el selector de archivos del sistema.
 - Validar al cargar: si es inválido, mantener la última versión válida y mostrar el error.
 - Toda modificación que relaje reglas pasa por la espera de `espera_para_relajar_min`.
 
@@ -503,7 +505,10 @@ Ejemplo (los IDs de paquete y canales se verifican en la Fase 0):
   },
   "motivo": {
     "espera_segundos": 5,
-    "opciones": ["escribirle a alguien", "buscar algo en un chat", "nada en particular"]
+    "opciones": ["algo puntual"],
+    "por_app": {
+      "com.whatsapp": ["escribirle a alguien", "buscar algo en un chat"]
+    }
   },
   "avisos": {
     "reglas": [
