@@ -103,4 +103,28 @@ class RulesTest {
     @Test
     fun homeSectionIsOptional() =
         assertEquals(Home(), RulesLoader.parseOrKeep("""{"version":1}""", RulesLoader.FALLBACK).rules.home)
+    @Test
+    fun bundledMotiveSection() {
+        val rules = RulesLoader.parseOrKeep(bundled, RulesLoader.FALLBACK).rules
+        assertEquals(5, rules.motive.waitSeconds)
+        assertEquals(10, rules.general.relaxWaitMin)
+        assertEquals(listOf("algo puntual"), rules.motive.options)
+        assertEquals(listOf("escribirle a alguien", "buscar algo en un chat"), rules.motive.perApp["com.whatsapp"])
+        assertEquals(listOf("poner algo específico"), rules.motive.perApp["com.spotify.music"])
+        assertEquals(listOf("ver algo que ya elegí"), rules.motive.perApp["com.netflix.mediaclient"])
+        assertEquals(listOf("buscar algo puntual"), rules.motive.perApp["com.pinterest"])
+        // design F3: every bundled con-motivo app has its own options
+        rules.apps.filterValues { it.mode == Mode.WITH_REASON }.keys.forEach { assertTrue(it, it in rules.motive.perApp) }
+        // `nada en particular` is added by Bare, never configured
+        assertFalse((rules.motive.options + rules.motive.perApp.values.flatten()).contains("nada en particular"))
+    }
+
+    @Test
+    fun motiveSectionIsOptional() {
+        val rules = RulesLoader.parseOrKeep("""{ "version": 1 }""", RulesLoader.FALLBACK).rules
+        assertEquals(5, rules.motive.waitSeconds)
+        assertEquals(listOf("algo puntual"), rules.motive.options)
+        assertTrue(rules.motive.perApp.isEmpty())
+        assertEquals(10, rules.general.relaxWaitMin)
+    }
 }

@@ -4,7 +4,8 @@
     "teclado_automatico": false,
     "abrir_con_coincidencia_unica": true,
     "exportar_notas": true,
-    "modo_por_defecto": "oculta"
+    "modo_por_defecto": "oculta",
+    "espera_para_relajar_min": 10
   },
   "inicio": {
     "fijas": ["com.whatsapp", "com.google.android.gm", "com.android.deskclock",
@@ -104,5 +105,18 @@
     "com.android.thememanager": { "modo": "bloqueada" },
     "com.xiaomi.mipicks": { "modo": "bloqueada" },
     "com.miui.miservice": { "modo": "bloqueada" }
+  },
+  "motivo": {
+    "espera_segundos": 5,
+    "opciones": ["algo puntual"],
+    "por_app": {
+      "com.whatsapp": ["escribirle a alguien", "buscar algo en un chat"],
+      "org.telegram.messenger": ["escribirle a alguien", "buscar algo en un chat"],
+      "com.discord": ["escribirle a alguien", "buscar algo en un chat"],
+      "com.spotify.music": ["poner algo específico"],
+      "com.google.android.apps.youtube.music": ["poner algo específico"],
+      "com.netflix.mediaclient": ["ver algo que ya elegí"],
+      "com.pinterest": ["buscar algo puntual"]
+    }
   }
 }

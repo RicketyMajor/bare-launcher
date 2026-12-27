@@ -12,6 +12,8 @@ data class Rules(
     @SerialName("inicio") val home: Home = Home(),
     @SerialName("avisos") val avisos: AvisosRules = AvisosRules(),
     val apps: Map<String, AppRule> = emptyMap(),
+    /** M3 motive screen (design F3): wait and options; `nada en particular` is always added last by Bare. */
+    @SerialName("motivo") val motive: MotiveRules = MotiveRules(),
 ) {
     fun modeOf(pkg: String): Mode = apps[pkg]?.mode ?: general.defaultMode
     fun aliasesOf(pkg: String): List<String> = apps[pkg]?.alias.orEmpty()
@@ -24,6 +26,18 @@ data class General(
     @SerialName("exportar_notas") val exportNotes: Boolean = true,
     /** SPEC 4.2: apps not listed are `oculta`. */
     @SerialName("modo_por_defecto") val defaultMode: Mode = Mode.HIDDEN,
+    /** D7: minutes a relaxing change waits before `[aplicar]` (principle 5). */
+    @SerialName("espera_para_relajar_min") val relaxWaitMin: Int = 10,
+)
+
+@Serializable
+data class MotiveRules(
+    /** D8: seconds after picking an option before `[abrir]`. */
+    @SerialName("espera_segundos") val waitSeconds: Int = 5,
+    /** Options for apps without their own list. */
+    @SerialName("opciones") val options: List<String> = listOf("algo puntual"),
+    /** Package → its options (third-party apps: config, not code). */
+    @SerialName("por_app") val perApp: Map<String, List<String>> = emptyMap(),
 )
 
 /** SPEC 5.2 (v0.3): pinned apps never move (emergencies); the shortcut row is always there. */
