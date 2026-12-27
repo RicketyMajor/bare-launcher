@@ -59,3 +59,66 @@ val Mode.label: String
         Mode.MICRO_APP -> "micro-app"
         Mode.BLOCKED -> "bloqueada"
     }
+
+/** `[aplicar]` stays available this long after the wait (design F3). */
+const val APPLY_WINDOW_MS = 3_600_000L
+
+/** Strictness (design F3): libre < oculta < con-motivo = micro-app < bloqueada. */
+fun rank(m: Mode): Int = when (m) {
+    Mode.FREE -> 0
+    Mode.HIDDEN -> 1
+    Mode.WITH_REASON, Mode.MICRO_APP -> 2
+    Mode.BLOCKED -> 3
+}
+
+/** `:ajustes` inline picker (user change 2026-11-09: no tap-to-rotate, a stray tap changes nothing). `micro-app` is F4's. */
+val PICKABLE_MODES = listOf(Mode.FREE, Mode.HIDDEN, Mode.WITH_REASON, Mode.BLOCKED)
+
+/** [c] over [a]: modes app by app, everything else where [c] has a value. [a]'s pending stays. */
+fun merge(a: Ajustes, c: Ajustes): Ajustes = a.copy(
+    modes = a.modes + c.modes,
+    motiveWaitS = c.motiveWaitS ?: a.motiveWaitS,
+    relaxWaitMin = c.relaxWaitMin ?: a.relaxWaitMin,
+    igProfiles = c.igProfiles ?: a.igProfiles,
+    pinned = c.pinned ?: a.pinned,
+    shortcuts = c.shortcuts ?: a.shortcuts,
+)
+
+/** Principle 5: true when [after] loosens anything [before] had. Pinned apps and shortcuts never count. */
+fun relaxes(base: Rules, before: Ajustes, after: Ajustes): Boolean {
+    val b = effective(base, before)
+    val n = effective(base, after)
+    return (before.modes.keys + after.modes.keys).any { rank(n.modeOf(it)) < rank(b.modeOf(it)) } ||
+        n.motive.waitSeconds < b.motive.waitSeconds ||
+        n.general.relaxWaitMin < b.general.relaxWaitMin ||
+        !before.igProfiles.orEmpty().containsAll(after.igProfiles.orEmpty())
+}
+
+/**
+ * Every edit and import goes through here. Hardening/neutral: applied now (a pending stays).
+ * Relaxing (even mixed): the whole [c] joins the pending and the wait restarts, using the wait in force now.
+ */
+fun change(a: Ajustes, c: Ajustes, base: Rules, now: Long): Ajustes {
+    val after = merge(a, c)
+    if (!relaxes(base, a, after)) return after
+    val from = now + effective(base, a).general.relaxWaitMin * 60_000L
+    val joined = a.pending?.let { merge(it.change, c) } ?: c
+    return a.copy(pending = Pending(joined, from, from + APPLY_WINDOW_MS))
+}
+
+/** `[aplicar]`: the pending merged in, or null outside its window. */
+fun applyPending(a: Ajustes, now: Long): Ajustes? =
+    a.pending?.takeIf { now in it.from..it.until }?.let { merge(a, it.change).copy(pending = null) }
+
+/** A pending past its window is dropped (checked when Bare starts and when `:ajustes` opens). */
+fun expire(a: Ajustes, now: Long): Ajustes = if (a.pending != null && now > a.pending.until) a.copy(pending = null) else a
+
+/** `pendiente: …` line: `whatsapp → libre · motivo → 3 s`. */
+fun describe(c: Ajustes, label: (String) -> String): String = listOfNotNull(
+    c.modes.entries.joinToString(" · ") { (pkg, m) -> "${label(pkg)} → ${m.label}" }.ifEmpty { null },
+    c.motiveWaitS?.let { "motivo → $it s" },
+    c.relaxWaitMin?.let { "relajar → $it min" },
+    c.igProfiles?.let { "perfiles de instagram" },
+    c.pinned?.let { "fijas" },
+    c.shortcuts?.let { "atajos" },
+).joinToString(" · ")
