@@ -157,6 +157,7 @@ class HomeActivity : ComponentActivity() {
     @Composable
     private fun Home() {
         val apps by container.catalog.apps.collectAsState()
+        val rules by container.rules.collectAsState()
         val focus = remember { FocusRequester() }
         val focusManager = LocalFocusManager.current
         val keyboard = LocalSoftwareKeyboardController.current
@@ -173,7 +174,7 @@ class HomeActivity : ComponentActivity() {
             }
         }
         LaunchedEffect(resumes) {
-            if (resumes > 0 && container.rules.general.autoKeyboard) focus.requestFocus() // D6
+            if (resumes > 0 && rules.general.autoKeyboard) focus.requestFocus() // D6
         }
         LaunchedEffect(message) {
             if (message != null) {
@@ -205,8 +206,8 @@ class HomeActivity : ComponentActivity() {
                 }
             }
         }
-        val search = remember(query, apps, launches) {
-            (input as? Input.Query)?.takeIf { math == null }?.let { searchApps(it.text, apps.map(LaunchableApp::entry), container.rules, launches) }
+        val search = remember(query, apps, launches, rules) {
+            (input as? Input.Query)?.takeIf { math == null }?.let { searchApps(it.text, apps.map(LaunchableApp::entry), rules, launches) }
         }
         val contacts by container.contacts.contacts.collectAsState()
         val contactHits = remember(query, contacts) {
@@ -242,7 +243,7 @@ class HomeActivity : ComponentActivity() {
                     contactMenu = null
                     dialNumber(person.number)
                 },
-                container.rules.home.whatsapp?.takeIf { it.pkg in byPkg }?.let { wa ->
+                rules.home.whatsapp?.takeIf { it.pkg in byPkg }?.let { wa ->
                     whatsappUri(person.number, wa.link)?.let { uri ->
                         Line("[whatsapp]") {
                             contactMenu = null
@@ -292,6 +293,7 @@ class HomeActivity : ComponentActivity() {
             onEnter = { if (math != null) result?.let(::copyResult) else enter(input, search, contactHits, matched, byId) }, // invalid math: nothing
             lines = lines,
             footer = message ?: container.rulesError?.let { "reglas.json: $it" }
+                ?: container.ajustes.error?.let { "ajustes.json: $it" }
                 ?: when {
                     math != null -> CALC_HINT.takeIf { result != null }
                     query.isNotBlank() -> HINT
@@ -303,15 +305,15 @@ class HomeActivity : ComponentActivity() {
             }) else null,
             bottom = {
                 if (!typing) {
-                    val shortcuts = container.rules.home.shortcuts.filter { it.open == Shortcut.DIAL || it.open in byPkg }
+                    val shortcuts = rules.home.shortcuts.filter { it.open == Shortcut.DIAL || it.open in byPkg }
                     ShortcutRow(shortcuts) { s -> if (s.open == Shortcut.DIAL) dial() else byPkg[s.open]?.let(::open) }
                 }
             },
         ) {
             if (alertMode) {
-                InfoBlock(container.rules.home.clock, event, compact = true)
+                InfoBlock(rules.home.clock, event, compact = true)
             } else {
-                InfoBlock(container.rules.home.clock, event)
+                InfoBlock(rules.home.clock, event)
                 Spacer(Modifier.height(24.dp))
                 if (!typing) {
                     if (hasAlerts) {
@@ -326,7 +328,7 @@ class HomeActivity : ComponentActivity() {
                     GroupsLine(shown.summary, openAlert)
                     Spacer(Modifier.height(16.dp))
                     // ponytail: an empty catalog means "not loaded yet" (a phone always has launchable apps); avoids a grey flash on cold start.
-                    if (apps.isNotEmpty()) container.rules.home.pinned.forEach { pkg ->
+                    if (apps.isNotEmpty()) rules.home.pinned.forEach { pkg ->
                         val app = byPkg[pkg]
                         val label = container.appLabel(pkg) // `nombre` from reglas.json, else the system label
                         if (app != null) {
