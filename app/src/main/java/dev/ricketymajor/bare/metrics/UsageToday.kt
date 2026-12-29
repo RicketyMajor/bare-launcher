@@ -57,11 +57,17 @@ fun summarize(events: List<UsageEvent>, end: Long, exclude: String): Today {
 
 fun hm(ms: Long): String = "%d:%02d".format(ms / 3_600_000, ms / 60_000 % 60)
 
-fun metricsLine(today: Today?): String =
+/** Home metrics; the M3 parts (design F3) appear only when > 0. */
+fun metricsLine(today: Today?, noReason: Int = 0, evasions: Int = 0): String =
     if (today == null) {
         "sin acceso a uso · :ayuda"
     } else {
-        "hoy: ${today.unlocks} ${if (today.unlocks == 1) "desbloqueo" else "desbloqueos"} · ${today.totalMs / 60_000} min"
+        listOfNotNull(
+            "hoy: ${today.unlocks} ${if (today.unlocks == 1) "desbloqueo" else "desbloqueos"}",
+            "${today.totalMs / 60_000} min",
+            "$noReason sin motivo".takeIf { noReason > 0 },
+            (if (evasions == 1) "1 evasión" else "$evasions evasiones").takeIf { evasions > 0 },
+        ).joinToString(" · ")
     }
 
 class UsageReader(private val context: Context) {
@@ -70,17 +76,20 @@ class UsageReader(private val context: Context) {
         AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), context.packageName,
     ) == AppOpsManager.MODE_ALLOWED
 
-    /** Since local midnight; null without usage access. Call off the main thread. */
-    fun today(now: Long = System.currentTimeMillis()): Today? {
+    fun startOfToday(): Long = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    /** Events since local midnight; null without usage access. Call off the main thread. */
+    fun events(now: Long = System.currentTimeMillis()): List<UsageEvent>? {
         if (!hasAccess()) return null
-        val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(start, now)
+        val events = context.getSystemService(UsageStatsManager::class.java).queryEvents(startOfToday(), now)
         val e = UsageEvents.Event()
         val list = ArrayList<UsageEvent>()
         while (events.hasNextEvent()) {
             events.getNextEvent(e)
             list += UsageEvent(e.packageName, e.eventType, e.timeStamp)
         }
-        return summarize(list, now, context.packageName)
+        return list
     }
+
+    fun today(now: Long = System.currentTimeMillis()): Today? = events(now)?.let { summarize(it, now, context.packageName) }
 }

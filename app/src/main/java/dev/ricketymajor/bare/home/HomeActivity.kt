@@ -51,11 +51,15 @@ import dev.ricketymajor.bare.friction.hasBlock
 import dev.ricketymajor.bare.friction.motiveOptions
 import dev.ricketymajor.bare.friction.needsMotive
 import dev.ricketymajor.bare.avisos.openPackage
+import dev.ricketymajor.bare.config.Mode
 import dev.ricketymajor.bare.config.Priority
 import dev.ricketymajor.bare.config.Shortcut
+import dev.ricketymajor.bare.metrics.BareOpen
 import dev.ricketymajor.bare.metrics.Today
+import dev.ricketymajor.bare.metrics.evasions
 import dev.ricketymajor.bare.metrics.hm
 import dev.ricketymajor.bare.metrics.metricsLine
+import dev.ricketymajor.bare.metrics.summarize
 import dev.ricketymajor.bare.notes.NotasActivity
 import dev.ricketymajor.bare.ui.tui.Tui
 import dev.ricketymajor.bare.ui.tui.TuiItem
@@ -114,6 +118,10 @@ class HomeActivity : ComponentActivity() {
     /** Latest pending alerts, from the collector in onCreate (launch() runs outside Compose). */
     private var pendingNow = emptyList<Aviso>()
 
+    /** M3 metrics line (design F3): today's `nada en particular` picks and evasions. */
+    private var noReason by mutableIntStateOf(0)
+    private var evasionCount by mutableIntStateOf(0)
+
     /** Only the debug build has AvisosDebugActivity (src/debug). */
     private val debugScreen by lazy {
         Intent().setClassName(this, "dev.ricketymajor.bare.avisos.AvisosDebugActivity")
@@ -164,7 +172,17 @@ class HomeActivity : ComponentActivity() {
             launches = container.db.launches().countsSince(since).associate { it.pkg to it.n }
         }
         lifecycleScope.launch {
-            today = withContext(Dispatchers.IO) { container.usage.today() }
+            val now = System.currentTimeMillis()
+            val start = container.usage.startOfToday()
+            val events = withContext(Dispatchers.IO) { container.usage.events(now) }
+            today = events?.let { summarize(it, now, packageName) }
+            val opens = container.db.launches().since(start)
+            noReason = opens.count { !it.opened }
+            evasionCount = events?.let { ev ->
+                val rules = container.rules.value
+                val blocks = container.db.avisos().blocksBetween(start, now)
+                evasions(ev, opens.filter { it.opened }.map { BareOpen(it.pkg, it.time) }, blocks) { rules.modeOf(it) in WATCHED }
+            } ?: 0
             usageChecked = true
         }
     }
@@ -378,7 +396,7 @@ class HomeActivity : ComponentActivity() {
                     Spacer(Modifier.height(16.dp))
                 }
                 MusicLine()
-                if (usageChecked) BasicText(metricsLine(today), style = Tui.Small)
+                if (usageChecked) BasicText(metricsLine(today, noReason, evasionCount), style = Tui.Small)
             }
         }
     }
@@ -528,6 +546,8 @@ class HomeActivity : ComponentActivity() {
     private fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
 
     private companion object {
+        /** M3 evasions watch these modes (design F3). */
+        val WATCHED = setOf(Mode.WITH_REASON, Mode.BLOCKED)
         const val HINT = "enter: abrir el primero · sin resultados: guardar como nota"
         const val CALC_HINT = "enter: copiar resultado"
         const val OFF = "re-avisos apagados: falta permiso de notificaciones"

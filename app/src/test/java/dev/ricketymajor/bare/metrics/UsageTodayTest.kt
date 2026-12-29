@@ -50,4 +50,12 @@ class UsageTodayTest {
         assertEquals("hoy: 14 desbloqueos · 0 min", metricsLine(Today(emptyMap(), 14)))
         assertEquals("sin acceso a uso · :ayuda", metricsLine(null))
     }
+    @Test
+    fun frictionPartsOnlyWhenPositive() {
+        val t = Today(mapOf("wa" to 95 * 60_000L), unlocks = 23)
+        assertEquals("hoy: 23 desbloqueos · 95 min", metricsLine(t))
+        assertEquals("hoy: 23 desbloqueos · 95 min · 2 sin motivo · 1 evasión", metricsLine(t, noReason = 2, evasions = 1))
+        assertEquals("hoy: 23 desbloqueos · 95 min · 3 evasiones", metricsLine(t, evasions = 3))
+        assertEquals("sin acceso a uso · :ayuda", metricsLine(null, noReason = 2))
+    }
 }

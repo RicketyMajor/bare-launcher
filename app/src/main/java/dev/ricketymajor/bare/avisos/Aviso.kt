@@ -8,6 +8,7 @@ import androidx.room.PrimaryKey
 import androidx.room.Query
 import androidx.room.Update
 import dev.ricketymajor.bare.config.Priority
+import dev.ricketymajor.bare.metrics.BlockSpan
 import dev.ricketymajor.bare.ui.tui.EsCl
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
@@ -69,6 +70,10 @@ interface AvisoDao {
 
     @Query("SELECT * FROM aviso WHERE notifKey = :key ORDER BY id DESC LIMIT 1")
     suspend fun latestByKey(key: String): Aviso?
+
+    /** M3 evasions: `alta`/`normal` blocks pending at some point in [start, end] (Room stores Priority by name). */
+    @Query("SELECT pkg, arrived, resolvedAt FROM aviso WHERE arrived < :end AND (resolvedAt IS NULL OR resolvedAt >= :start) AND priority IN ('HIGH', 'NORMAL')")
+    suspend fun blocksBetween(start: Long, end: Long): List<BlockSpan>
 
     @Query("SELECT * FROM aviso WHERE arrived >= :since ORDER BY arrived DESC")
     fun since(since: Long): Flow<List<Aviso>>
