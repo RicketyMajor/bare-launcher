@@ -46,6 +46,10 @@ import dev.ricketymajor.bare.avisos.GroupsLine
 import dev.ricketymajor.bare.avisos.HomeAvisos
 import dev.ricketymajor.bare.avisos.groupForHome
 import dev.ricketymajor.bare.avisos.openAviso
+import dev.ricketymajor.bare.friction.NOTHING
+import dev.ricketymajor.bare.friction.hasBlock
+import dev.ricketymajor.bare.friction.motiveOptions
+import dev.ricketymajor.bare.friction.needsMotive
 import dev.ricketymajor.bare.avisos.openPackage
 import dev.ricketymajor.bare.config.Priority
 import dev.ricketymajor.bare.config.Shortcut
@@ -102,6 +106,14 @@ class HomeActivity : ComponentActivity() {
     private var realertsOn by mutableStateOf(true)
     private var showApps by mutableStateOf(false) // design F2 (2026-11-08): only the user switches; reset when alerts run out; not saved
 
+    /** M3 motive screen (design F3): the app waiting to open and the option picked. */
+    private data class MotiveAsk(val app: LaunchableApp, val chosen: String? = null)
+    private var motiveAsk by mutableStateOf<MotiveAsk?>(null)
+    private var motiveLeft by mutableIntStateOf(0)
+
+    /** Latest pending alerts, from the collector in onCreate (launch() runs outside Compose). */
+    private var pendingNow = emptyList<Aviso>()
+
     /** Only the debug build has AvisosDebugActivity (src/debug). */
     private val debugScreen by lazy {
         Intent().setClassName(this, "dev.ricketymajor.bare.avisos.AvisosDebugActivity")
@@ -127,7 +139,10 @@ class HomeActivity : ComponentActivity() {
         onBackPressedDispatcher.addCallback(this) { } // back on home does nothing (SPEC 5.5)
         // No alerts left → the next one opens on avisos. Collected here, not in Compose, which pauses while home is stopped.
         lifecycleScope.launch {
-            container.avisos.pending.collect { list -> if (list.all { it.priority == Priority.SUMMARY }) showApps = false }
+            container.avisos.pending.collect { list ->
+                pendingNow = list
+                if (list.all { it.priority == Priority.SUMMARY }) showApps = false
+            }
         }
         setContent { Home() }
     }
@@ -154,6 +169,11 @@ class HomeActivity : ComponentActivity() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        motiveAsk = null // leaving home closes the motive screen; the next open asks again
+    }
+
     @Composable
     private fun Home() {
         val apps by container.catalog.apps.collectAsState()
@@ -164,6 +184,7 @@ class HomeActivity : ComponentActivity() {
         LaunchedEffect(resets) {
             if (resets > 0) {
                 query = ""
+                motiveAsk = null
                 confirm = null
                 menu = null
                 avisoMenu = null
@@ -172,6 +193,12 @@ class HomeActivity : ComponentActivity() {
                 focusManager.clearFocus()
                 keyboard?.hide()
             }
+        }
+        LaunchedEffect(motiveAsk != null) {
+            if (motiveAsk != null) { focusManager.clearFocus(); keyboard?.hide() } // room for the options
+        }
+        LaunchedEffect(motiveAsk?.chosen != null) {
+            if (motiveAsk?.chosen != null) while (motiveLeft > 0) { delay(1_000); motiveLeft-- } // D8; not polling: ≤ 60 steps while shown
         }
         LaunchedEffect(resumes) {
             if (resumes > 0 && rules.general.autoKeyboard) focus.requestFocus() // D6
@@ -188,7 +215,7 @@ class HomeActivity : ComponentActivity() {
         val result = math?.let(::evaluate)?.let(::formatResult)
         val byId = remember(apps) { apps.associateBy { it.entry.id } }
         val byPkg = remember(apps) { apps.distinctBy { it.entry.pkg }.associateBy { it.entry.pkg } }
-        val typing = query.isNotBlank() || confirm != null || menu != null || contactMenu != null || help
+        val typing = query.isNotBlank() || confirm != null || menu != null || contactMenu != null || help || motiveAsk != null
         val pendingAvisos by container.avisos.pending.collectAsState(initial = emptyList())
         val shown = remember(pendingAvisos, apps) { groupForHome(pendingAvisos, container::appLabel) }
         val counts = remember(pendingAvisos) { pendingAvisos.filter { it.priority != Priority.SUMMARY }.groupingBy { it.pkg }.eachCount() }
@@ -217,7 +244,7 @@ class HomeActivity : ComponentActivity() {
         val arg = (input as? Input.Command)?.text?.let(::commandArg).orEmpty()
         // U3: a contact never auto-opens, and while one matches an app doesn't either.
         LaunchedEffect(search?.autoOpen, contactHits.isEmpty()) {
-            search?.autoOpen?.takeIf { contactHits.isEmpty() }?.let { entry -> byId[entry.id]?.let(::open) }
+            search?.autoOpen?.takeIf { contactHits.isEmpty() }?.let { entry -> byId[entry.id]?.let(::launch) }
         }
 
         val event = nextEvent() // one call for both screens (no flicker on switch)
@@ -225,7 +252,17 @@ class HomeActivity : ComponentActivity() {
         val target = menu
         val alert = avisoMenu
         val person = contactMenu
+        val ask = motiveAsk
         val lines = when {
+            ask != null -> buildList {
+                val pkg = ask.app.entry.pkg
+                add(Line(container.appLabel(pkg), dim = true))
+                add(Line("no tienes avisos nuevos.", dim = true))
+                add(Line("¿para qué lo abres?", dim = true))
+                motiveOptions(rules, pkg).forEach { o -> add(Line("› $o", dim = ask.chosen != null && o != ask.chosen) { choose(o) }) }
+                val ready = ask.chosen != null && motiveLeft == 0
+                add(Line(if (ready) "[abrir]" else "[abrir]  disponible en $motiveLeft s", dim = !ready) { if (ready) open(ask.app, motive = ask.chosen) })
+            }
             alert != null -> listOf(
                 Line(container.appLabel(alert.pkg), dim = true),
                 Line("[abrir la app]") {
@@ -284,6 +321,7 @@ class HomeActivity : ComponentActivity() {
             query = query,
             onQueryChange = {
                 query = it
+                motiveAsk = null
                 confirm = null
                 menu = null
                 avisoMenu = null
@@ -306,7 +344,7 @@ class HomeActivity : ComponentActivity() {
             bottom = {
                 if (!typing) {
                     val shortcuts = rules.home.shortcuts.filter { it.open == Shortcut.DIAL || it.open in byPkg }
-                    ShortcutRow(shortcuts) { s -> if (s.open == Shortcut.DIAL) dial() else byPkg[s.open]?.let(::open) }
+                    ShortcutRow(shortcuts) { s -> if (s.open == Shortcut.DIAL) dial() else byPkg[s.open]?.let(::launch) }
                 }
             },
         ) {
@@ -332,7 +370,7 @@ class HomeActivity : ComponentActivity() {
                         val app = byPkg[pkg]
                         val label = container.appLabel(pkg) // `nombre` from reglas.json, else the system label
                         if (app != null) {
-                            TuiItem(label, onLongClick = { menu = app }) { open(app) }
+                            TuiItem(label, onLongClick = { menu = app }) { launch(app) }
                         } else { // design F2 (2026-11-08): keep its slot so nothing below moves
                             TuiItem(label, style = MissingPinned) { message = "$label no está instalada" }
                         }
@@ -390,19 +428,45 @@ class HomeActivity : ComponentActivity() {
     }
 
     private fun request(app: LaunchableApp, hit: Hit) {
-        if (hit.hidden) confirm = app else open(app) // SPEC 4.1: `oculta` asks for confirmation
+        if (hit.hidden) confirm = app else launch(app) // SPEC 4.1: `oculta` asks for confirmation (never `con-motivo`)
     }
 
-    private fun open(app: LaunchableApp) {
+    /** One path for results, Enter, auto-open, pinned apps and shortcuts (design F3). */
+    private fun launch(app: LaunchableApp) {
+        val pkg = app.entry.pkg
+        val block = hasBlock(pendingNow, pkg)
+        val rules = container.rules.value
+        if (needsMotive(rules.modeOf(pkg), block)) {
+            motiveAsk = MotiveAsk(app)
+            motiveLeft = rules.motive.waitSeconds
+            query = ""
+            confirm = null
+        } else {
+            open(app, withAlerts = block)
+        }
+    }
+
+    private fun choose(option: String) {
+        val ask = motiveAsk ?: return
+        if (option == NOTHING) {
+            container.recordLaunch(ask.app.entry.pkg, motive = NOTHING, opened = false)
+            motiveAsk = null
+        } else if (ask.chosen != option) {
+            motiveAsk = ask.copy(chosen = option) // another option doesn't restart the countdown
+        }
+    }
+
+    private fun open(app: LaunchableApp, withAlerts: Boolean = false, motive: String? = null) {
         try {
             launcherApps.startMainActivity(app.component, app.user, null, null)
         } catch (e: RuntimeException) { // ActivityNotFoundException, SecurityException
             message = "no se pudo abrir ${app.entry.label.lowercase()}"
             return
         }
-        container.recordLaunch(app.entry.pkg)
+        container.recordLaunch(app.entry.pkg, withAlerts, motive)
         query = ""
         confirm = null
+        motiveAsk = null
     }
 
     /** Shortcut `teléfono`: the dial pad, fastest in an emergency (design F2). */
