@@ -58,7 +58,10 @@ class AppContainer(private val context: Context) {
     fun appLabel(pkg: String): String = rules.value.apps[pkg]?.name
         ?: catalog.apps.value.firstOrNull { it.entry.pkg == pkg }?.entry?.label?.lowercase() ?: pkg.substringAfterLast('.')
 
-    fun recordLaunch(pkg: String) {
-        scope.launch { db.launches().insert(Launch(pkg = pkg, time = System.currentTimeMillis())) }
+    /** Every open Bare starts (M3 log); [opened] = false only for `nada en particular`. */
+    fun recordLaunch(pkg: String, withAlerts: Boolean = false, motive: String? = null, opened: Boolean = true) {
+        scope.launch {
+            db.launches().insert(Launch(pkg = pkg, time = System.currentTimeMillis(), withAlerts = withAlerts, motive = motive, opened = opened))
+        }
     }
 }

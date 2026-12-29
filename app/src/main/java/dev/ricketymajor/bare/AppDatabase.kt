@@ -12,8 +12,11 @@ import dev.ricketymajor.bare.search.LaunchDao
 
 @Database(
     entities = [Note::class, Launch::class, Aviso::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)], // v2 only adds `aviso`
+    version = 3,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), // v2 only adds `aviso`
+        AutoMigration(from = 2, to = 3), // v3 adds launch.withAlerts/motive/opened (F3)
+    ],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun notes(): NoteDao

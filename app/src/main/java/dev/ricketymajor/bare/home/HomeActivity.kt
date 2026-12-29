@@ -230,7 +230,7 @@ class HomeActivity : ComponentActivity() {
                 Line(container.appLabel(alert.pkg), dim = true),
                 Line("[abrir la app]") {
                     avisoMenu = null
-                    if (!openPackage(alert.pkg)) message = "no se pudo abrir ${container.appLabel(alert.pkg)}"
+                    if (openPackage(alert.pkg)) container.recordLaunch(alert.pkg, withAlerts = true) else message = "no se pudo abrir ${container.appLabel(alert.pkg)}"
                 },
                 Line("[descartar]") {
                     avisoMenu = null
@@ -457,7 +457,8 @@ class HomeActivity : ComponentActivity() {
         PhoneNumberUtils.formatNumberToE164(number, "CL")?.let { Uri.parse(link + it.removePrefix("+")) }
 
     private fun openWhatsapp(uri: Uri, pkg: String) {
-        start(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)) // explicit package: no chooser, no browser
+        // explicit package: no chooser, no browser. U3 `[whatsapp]` is a Bare open, so never an evasion (F3)
+        if (start(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg))) container.recordLaunch(pkg)
     }
 
     private fun granted(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

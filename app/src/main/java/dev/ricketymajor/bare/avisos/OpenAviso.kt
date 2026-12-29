@@ -5,6 +5,7 @@ import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.os.Build
+import dev.ricketymajor.bare.BareApp
 
 /**
  * SPEC 5.3: tapping a row opens exactly that conversation by firing the notification's own intent.
@@ -14,6 +15,7 @@ fun Activity.openAviso(a: Aviso, avisos: Avisos): Boolean {
     val sent = a.openWith == null && avisos.intentOf(a.notifKey)?.let(::sendWithBal) == true
     val ok = sent || openPackage(a.pkg)
     if (ok) avisos.resolve(a.id, Resolution.OPENED)
+    if (ok) (application as BareApp).container.recordLaunch(a.pkg, withAlerts = true) // M3: an alert tap is never an evasion
     return ok
 }
 
