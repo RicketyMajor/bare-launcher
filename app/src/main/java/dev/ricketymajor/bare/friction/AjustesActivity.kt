@@ -6,23 +6,30 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.BareApp
 import dev.ricketymajor.bare.config.Ajustes
 import dev.ricketymajor.bare.config.PICKABLE_MODES
+import dev.ricketymajor.bare.config.Shortcut
 import dev.ricketymajor.bare.config.label
 import dev.ricketymajor.bare.home.HomeScreen
+import dev.ricketymajor.bare.search.AppEntry
 import dev.ricketymajor.bare.search.normalize
 import dev.ricketymajor.bare.ui.tui.EsCl
 import dev.ricketymajor.bare.ui.tui.Tui
@@ -43,10 +50,16 @@ class AjustesActivity : ComponentActivity() {
     /** The app whose inline mode picker is open (user change 2026-11-09: no tap-to-rotate). */
     private var picking by mutableStateOf<String?>(null)
 
+    /** The sorted app list on screen, for `[agregar]` (Enter takes the first match). */
+    private var shown = emptyList<AppEntry>()
+
     /** What the input is for after tapping a line; null = filter the app list. */
     private enum class Ask(val hint: String) {
         MOTIVE("escribe los segundos de motivo (1–60) y enter"),
         RELAX("escribe los minutos para relajar (1–120) y enter"),
+        PROFILE("escribe el @ y enter"),
+        PINNED("escribe una app y enter"),
+        SHORTCUT("escribe una app, o marcar, y enter"),
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -63,6 +76,7 @@ class AjustesActivity : ComponentActivity() {
     @Composable
     private fun Screen() {
         val rules by store.rules.collectAsState()
+        val ajustes by store.ajustes.collectAsState()
         val apps by container.catalog.apps.collectAsState()
         val focus = remember { FocusRequester() }
         LaunchedEffect(message) {
@@ -72,6 +86,7 @@ class AjustesActivity : ComponentActivity() {
             }
         }
         val listed = remember(apps) { apps.map { it.entry }.distinctBy { it.pkg }.sortedBy { it.label.lowercase(EsCl) } }
+        SideEffect { shown = listed }
         val q = if (ask == null) normalize(query.trim()) else ""
         HomeScreen(
             query = query,
@@ -83,7 +98,7 @@ class AjustesActivity : ComponentActivity() {
         ) {
             BasicText("bare › ajustes", Modifier.padding(bottom = 16.dp), style = Tui.Item)
             Section("apps")
-            listed.filter { q.isEmpty() || normalize(it.label).split(' ').any { w -> w.startsWith(q) } }.forEach { app ->
+            listed.filter { matchesWords(it.label, q) }.forEach { app ->
                 val mode = rules.modeOf(app.pkg)
                 TuiItem("${app.label.lowercase()} · ${mode.label}") { picking = app.pkg.takeIf { it != picking } }
                 if (picking == app.pkg) PICKABLE_MODES.forEach { m ->
@@ -99,20 +114,61 @@ class AjustesActivity : ComponentActivity() {
             Section("esperas")
             TuiItem("motivo · ${rules.motive.waitSeconds} s") { ask = Ask.MOTIVE; query = "" }
             TuiItem("relajar · ${rules.general.relaxWaitMin} min") { ask = Ask.RELAX; query = "" }
+            Section("perfiles de instagram")
+            ajustes.igProfiles.orEmpty().forEach { p -> // the @ is shown only here, on the phone (D4)
+                TuiItem("@$p  [quitar]") { say(store.change(Ajustes(igProfiles = ajustes.igProfiles.orEmpty() - p))) }
+            }
+            TuiItem("[agregar]") { ask = Ask.PROFILE; query = "" }
+            Section("fijas")
+            rules.home.pinned.forEachIndexed { i, pkg ->
+                EditRow(container.appLabel(pkg), { Ajustes(pinned = rules.home.pinned.moveUp(i)) }, { Ajustes(pinned = rules.home.pinned - pkg) })
+            }
+            TuiItem("[agregar]") { ask = Ask.PINNED; query = "" }
+            Section("atajos")
+            rules.home.shortcuts.forEachIndexed { i, s ->
+                EditRow(s.label, { Ajustes(shortcuts = rules.home.shortcuts.moveUp(i)) }, { Ajustes(shortcuts = rules.home.shortcuts - s) })
+            }
+            TuiItem("[agregar]") { ask = Ask.SHORTCUT; query = "" }
+        }
+    }
+
+    /** A pinned app or shortcut with its actions. [Fit]: TuiItem fills the width, so actions take only their text. */
+    @Composable
+    private fun EditRow(label: String, up: () -> Ajustes, remove: () -> Ajustes) {
+        val action = Tui.Small.copy(color = Tui.Text)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BasicText(label, Modifier.weight(1f), style = Tui.Item, maxLines = 1)
+            TuiItem("[subir]", Fit, style = action) { say(store.change(up())) }
+            TuiItem("  [quitar]", Fit, style = action) { say(store.change(remove())) }
         }
     }
 
     @Composable
     private fun Section(title: String) = BasicText(title, Modifier.padding(top = 16.dp, bottom = 4.dp), style = Tui.Small)
 
+    private fun rules() = store.rules.value
+
     private fun enter() {
         val a = ask ?: return
-        val n = query.trim().toIntOrNull()
+        val text = query.trim()
+        val n = text.toIntOrNull()
+        val first = shown.firstOrNull { text.isNotEmpty() && matchesWords(it.label, normalize(text)) } // empty Enter adds nothing
         val c = when (a) {
             Ask.MOTIVE -> n?.takeIf { it in 1..60 }?.let { Ajustes(motiveWaitS = it) }
             Ask.RELAX -> n?.takeIf { it in 1..120 }?.let { Ajustes(relaxWaitMin = it) }
+            Ask.PROFILE -> validProfile(text)?.let { p -> Ajustes(igProfiles = (store.ajustes.value.igProfiles.orEmpty() + p).distinct()) }
+            Ask.PINNED -> first?.let { Ajustes(pinned = (rules().home.pinned + it.pkg).distinct()) }
+            Ask.SHORTCUT -> if (normalize(text) == Shortcut.DIAL) {
+                Ajustes(shortcuts = rules().home.shortcuts + Shortcut("teléfono", Shortcut.DIAL))
+            } else {
+                first?.let { Ajustes(shortcuts = rules().home.shortcuts + Shortcut(container.appLabel(it.pkg), it.pkg)) }
+            }
         } ?: run {
-            message = "fuera de rango"
+            message = when (a) {
+                Ask.MOTIVE, Ask.RELAX -> "fuera de rango"
+                Ask.PROFILE -> "perfil inválido"
+                Ask.PINNED, Ask.SHORTCUT -> "no encontrado"
+            }
             return
         }
         say(store.change(c))
@@ -126,6 +182,7 @@ class AjustesActivity : ComponentActivity() {
     }
 
     private companion object {
+        val Fit = Modifier.width(IntrinsicSize.Max)
         private val HHMM = DateTimeFormatter.ofPattern("HH:mm")
         fun hhmm(ms: Long): String = HHMM.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
     }
