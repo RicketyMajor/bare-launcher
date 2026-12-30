@@ -46,6 +46,7 @@ import dev.ricketymajor.bare.avisos.GroupsLine
 import dev.ricketymajor.bare.avisos.HomeAvisos
 import dev.ricketymajor.bare.avisos.groupForHome
 import dev.ricketymajor.bare.avisos.openAviso
+import dev.ricketymajor.bare.friction.AjustesActivity
 import dev.ricketymajor.bare.friction.NOTHING
 import dev.ricketymajor.bare.friction.hasBlock
 import dev.ricketymajor.bare.friction.motiveOptions
@@ -129,7 +130,7 @@ class HomeActivity : ComponentActivity() {
     }
     private val commands by lazy {
         listOfNotNull(
-            ":notas", ":avisos", ":ayuda", ":linterna", ":temporizador", ":alarma", ":wifi", ":bluetooth", ":datos",
+            ":notas", ":avisos", ":ajustes", ":ayuda", ":linterna", ":temporizador", ":alarma", ":wifi", ":bluetooth", ":datos",
             debugScreen?.let { ":avisos-debug" },
         )
     }
@@ -502,6 +503,7 @@ class HomeActivity : ComponentActivity() {
         when (command) {
             ":notas" -> startActivity(Intent(this, NotasActivity::class.java))
             ":avisos" -> startActivity(Intent(this, AvisosActivity::class.java))
+            ":ajustes" -> startActivity(Intent(this, AjustesActivity::class.java))
             ":ayuda" -> help = true
             ":avisos-debug" -> debugScreen?.let(::startActivity)
             ":linterna" -> message = when (container.torch.toggle()) {
@@ -556,7 +558,7 @@ class HomeActivity : ComponentActivity() {
             "escribe para abrir una app · enter abre la primera",
             "escribe un nombre: contactos con [llamar] [whatsapp]",
             "n <texto>  guarda una nota · sin resultados, enter también",
-            ":notas  notas · :avisos  avisos de 7 días · :ayuda  esta ayuda",
+            ":notas  notas · :avisos  avisos de 7 días · :ajustes · :ayuda  esta ayuda",
             ":linterna · :temporizador n · :alarma hh:mm · :wifi · :bluetooth · :datos",
             "mantén presionada una app: info o desinstalar",
             "sin acceso a uso, música o avisos: corre scripts/setup-device.ps1",

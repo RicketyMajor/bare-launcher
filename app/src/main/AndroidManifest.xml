@@ -48,6 +48,10 @@
             android:name=".avisos.AvisosActivity"
             android:exported="false"
             android:excludeFromRecents="true" />
+        <activity
+            android:name=".friction.AjustesActivity"
+            android:exported="false"
+            android:excludeFromRecents="true" />
 
         <receiver
             android:name=".avisos.RealertReceiver"
