@@ -70,4 +70,11 @@ class AjustesTest {
         listOf("libre", "oculta", "con-motivo", "micro-app", "bloqueada"),
         listOf(Mode.FREE, Mode.HIDDEN, Mode.WITH_REASON, Mode.MICRO_APP, Mode.BLOCKED).map { it.label },
     )
+    @Test
+    fun importedValuesAreValidated() {
+        assertNull(problems(Ajustes(motiveWaitS = 5, relaxWaitMin = 10, igProfiles = listOf("ana"))))
+        assertEquals("espera_motivo_s fuera de 1–60", problems(Ajustes(motiveWaitS = 0)))
+        assertEquals("espera_relajar_min fuera de 1–120", problems(Ajustes(relaxWaitMin = 500)))
+        assertEquals("perfil inválido", problems(Ajustes(igProfiles = listOf("con espacio"))))
+    }
 }

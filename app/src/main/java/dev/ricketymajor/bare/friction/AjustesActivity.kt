@@ -1,11 +1,13 @@
 package dev.ricketymajor.bare.friction
 
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
@@ -24,19 +26,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import dev.ricketymajor.bare.BareApp
 import dev.ricketymajor.bare.config.Ajustes
+import dev.ricketymajor.bare.config.AjustesJson
 import dev.ricketymajor.bare.config.PICKABLE_MODES
 import dev.ricketymajor.bare.config.describe
 import dev.ricketymajor.bare.config.Shortcut
 import dev.ricketymajor.bare.config.label
+import dev.ricketymajor.bare.config.problems
 import dev.ricketymajor.bare.home.HomeScreen
 import dev.ricketymajor.bare.search.AppEntry
 import dev.ricketymajor.bare.search.normalize
 import dev.ricketymajor.bare.ui.tui.EsCl
 import dev.ricketymajor.bare.ui.tui.Tui
 import dev.ricketymajor.bare.ui.tui.TuiItem
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -51,6 +59,9 @@ class AjustesActivity : ComponentActivity() {
 
     /** The app whose inline mode picker is open (user change 2026-11-09: no tap-to-rotate). */
     private var picking by mutableStateOf<String?>(null)
+
+    /** `[importar]`: the system picker (SAF), so no storage permission. */
+    private val pick = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(::import) }
 
     /** The sorted app list on screen, for `[agregar]` (Enter takes the first match). */
     private var shown = emptyList<AppEntry>()
@@ -164,7 +175,41 @@ class AjustesActivity : ComponentActivity() {
                 EditRow(s.label, { Ajustes(shortcuts = rules.home.shortcuts.moveUp(i)) }, { Ajustes(shortcuts = rules.home.shortcuts - s) })
             }
             TuiItem("[agregar]") { ask = Ask.SHORTCUT; query = "" }
+            Row(Modifier.padding(top = 16.dp)) {
+                TuiItem("[exportar]", Fit) { export() }
+                TuiItem("  [importar]", Fit) { pick.launch(arrayOf("*/*")) }
+            }
         }
+    }
+
+    private fun export() = lifecycleScope.launch {
+        val ok = withContext(Dispatchers.IO) { container.ajustesExport.write(AjustesJson.encode(store.ajustes.value.copy(pending = null))) }
+        message = if (ok) "exportado a documents/bare/ajustes.json" else "no se pudo exportar"
+    }
+
+    /** An imported file never applies a relaxing change directly: it goes through change() like any edit. */
+    private fun import(uri: Uri) = lifecycleScope.launch {
+        val text = withContext(Dispatchers.IO) {
+            try {
+                contentResolver.openInputStream(uri)?.use { s -> readLimited(s, 65_536) }
+            } catch (e: Exception) { // IOException, SecurityException
+                null
+            }
+        } ?: run {
+            message = "no se pudo leer el archivo"
+            return@launch
+        }
+        val a = try {
+            AjustesJson.parse(text)
+        } catch (e: IllegalArgumentException) {
+            message = "no se pudo importar: archivo inválido"
+            return@launch
+        }
+        problems(a)?.let {
+            message = "no se pudo importar: $it"
+            return@launch
+        }
+        say(store.change(a.copy(pending = null)))
     }
 
     /** A pinned app or shortcut with its actions. [Fit]: TuiItem fills the width, so actions take only their text. */
@@ -221,4 +266,16 @@ class AjustesActivity : ComponentActivity() {
         private val HHMM = DateTimeFormatter.ofPattern("HH:mm")
         fun hhmm(ms: Long): String = HHMM.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
     }
+}
+
+/** At most [max] bytes as UTF-8, or null when the file is bigger (trust boundary). `readNBytes` is API 33+. */
+private fun readLimited(s: java.io.InputStream, max: Int): String? {
+    val buf = ByteArray(max + 1)
+    var n = 0
+    while (n < buf.size) {
+        val r = s.read(buf, n, buf.size - n)
+        if (r < 0) break
+        n += r
+    }
+    return if (n > max) null else buf.decodeToString(0, n)
 }

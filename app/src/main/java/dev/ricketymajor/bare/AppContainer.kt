@@ -12,7 +12,7 @@ import dev.ricketymajor.bare.home.AppCatalog
 import dev.ricketymajor.bare.home.Torch
 import dev.ricketymajor.bare.metrics.UsageReader
 import dev.ricketymajor.bare.notes.Notes
-import dev.ricketymajor.bare.notes.NotesExport
+import dev.ricketymajor.bare.notes.DocumentsExport
 import dev.ricketymajor.bare.search.ContactsSource
 import dev.ricketymajor.bare.search.Launch
 import kotlinx.coroutines.CoroutineScope
@@ -44,7 +44,10 @@ class AppContainer(private val context: Context) {
         db.avisos(), loaded.rules.avisos, context.packageName, scope, // alert rules aren't editable on the phone
         RealertAlarm(context), RealertNotifier(context), ::appLabel,
     )
-    val notes = Notes(db.notes(), NotesExport(context.contentResolver).takeIf { loaded.rules.general.exportNotes })
+    val notes = Notes(db.notes(), DocumentsExport(context.contentResolver, "notas.md", "text/markdown").takeIf { loaded.rules.general.exportNotes })
+
+    /** F3 `:ajustes` › `[exportar]`: Documents/Bare/ajustes.json. */
+    val ajustesExport = DocumentsExport(context.contentResolver, "ajustes.json", "application/json")
 
     val usage = UsageReader(context)
 

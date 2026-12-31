@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
 /** M1 notes. Every change rewrites notas.md from the database (ADR-007). */
-class Notes(private val dao: NoteDao, private val export: NotesExport?) {
+class Notes(private val dao: NoteDao, private val export: DocumentsExport?) {
     val all: Flow<List<Note>> = dao.all()
 
     /** @return false when the note was saved but could not be exported. */

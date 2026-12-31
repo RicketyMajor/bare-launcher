@@ -1,5 +1,6 @@
 package dev.ricketymajor.bare.config
 
+import dev.ricketymajor.bare.friction.validProfile
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -122,3 +123,11 @@ fun describe(c: Ajustes, label: (String) -> String): String = listOfNotNull(
     c.pinned?.let { "fijas" },
     c.shortcuts?.let { "atajos" },
 ).joinToString(" · ")
+
+/** Import is a trust boundary (design F3): same limits as `:ajustes`. Null = OK. */
+fun problems(a: Ajustes): String? = when {
+    a.motiveWaitS != null && a.motiveWaitS !in 1..60 -> "espera_motivo_s fuera de 1–60"
+    a.relaxWaitMin != null && a.relaxWaitMin !in 1..120 -> "espera_relajar_min fuera de 1–120"
+    a.igProfiles.orEmpty().any { validProfile(it) != it } -> "perfil inválido"
+    else -> null
+}
