@@ -455,6 +455,10 @@ class HomeActivity : ComponentActivity() {
         val pkg = app.entry.pkg
         val block = hasBlock(pendingNow, pkg)
         val rules = container.rules.value
+        if (rules.modeOf(pkg) == Mode.BLOCKED) { // pinned apps and shortcuts bypass search (SPEC 4.1)
+            message = "${app.entry.label.lowercase()} está bloqueada"
+            return
+        }
         if (needsMotive(rules.modeOf(pkg), block)) {
             motiveAsk = MotiveAsk(app)
             motiveLeft = rules.motive.waitSeconds

@@ -76,5 +76,6 @@ class AjustesTest {
         assertEquals("espera_motivo_s fuera de 1–60", problems(Ajustes(motiveWaitS = 0)))
         assertEquals("espera_relajar_min fuera de 1–120", problems(Ajustes(relaxWaitMin = 500)))
         assertEquals("perfil inválido", problems(Ajustes(igProfiles = listOf("con espacio"))))
+        assertEquals("micro-app llega en f4", problems(Ajustes(modes = mapOf("com.instagram.android" to Mode.MICRO_APP))))
     }
 }

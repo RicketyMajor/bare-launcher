@@ -129,5 +129,6 @@ fun problems(a: Ajustes): String? = when {
     a.motiveWaitS != null && a.motiveWaitS !in 1..60 -> "espera_motivo_s fuera de 1–60"
     a.relaxWaitMin != null && a.relaxWaitMin !in 1..120 -> "espera_relajar_min fuera de 1–120"
     a.igProfiles.orEmpty().any { validProfile(it) != it } -> "perfil inválido"
+    Mode.MICRO_APP in a.modes.values -> "micro-app llega en f4" // until F4 it would act as `libre`, skipping the wait
     else -> null
 }
