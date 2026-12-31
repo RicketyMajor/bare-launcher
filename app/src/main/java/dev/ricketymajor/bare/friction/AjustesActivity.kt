@@ -16,6 +16,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -26,6 +27,7 @@ import androidx.compose.ui.unit.dp
 import dev.ricketymajor.bare.BareApp
 import dev.ricketymajor.bare.config.Ajustes
 import dev.ricketymajor.bare.config.PICKABLE_MODES
+import dev.ricketymajor.bare.config.describe
 import dev.ricketymajor.bare.config.Shortcut
 import dev.ricketymajor.bare.config.label
 import dev.ricketymajor.bare.home.HomeScreen
@@ -97,10 +99,43 @@ class AjustesActivity : ComponentActivity() {
             focus = focus,
         ) {
             BasicText("bare › ajustes", Modifier.padding(bottom = 16.dp), style = Tui.Item)
+            ajustes.pending?.let { p ->
+                var tick by remember(p) { mutableIntStateOf(0) }
+                LaunchedEffect(p) { // one delay until the window opens; not polling
+                    val wait = p.from - System.currentTimeMillis()
+                    if (wait > 0) {
+                        delay(wait)
+                        tick++
+                    }
+                }
+                val ready = tick >= 0 && System.currentTimeMillis() >= p.from // reads tick: recomposes when the wait ends
+                BasicText("pendiente: ${describe(p.change, container::appLabel)}", style = Tui.Small.copy(color = Tui.Text))
+                Row {
+                    TuiItem(
+                        if (ready) "[aplicar]" else "[aplicar] a las ${hhmm(p.from)}",
+                        Fit,
+                        style = if (ready) Tui.Item else Tui.Item.copy(color = Tui.Secondary),
+                    ) {
+                        message = when {
+                            store.apply() -> "aplicado"
+                            System.currentTimeMillis() > p.until -> {
+                                store.expireNow()
+                                "caducó: pídelo de nuevo"
+                            }
+                            else -> "todavía no"
+                        }
+                    }
+                    TuiItem("  [cancelar]", Fit) {
+                        store.cancel()
+                        message = "cancelado"
+                    }
+                }
+            }
             Section("apps")
             listed.filter { matchesWords(it.label, q) }.forEach { app ->
                 val mode = rules.modeOf(app.pkg)
-                TuiItem("${app.label.lowercase()} · ${mode.label}") { picking = app.pkg.takeIf { it != picking } }
+                val next = ajustes.pending?.change?.modes?.get(app.pkg)?.let { " → ${it.label}" }.orEmpty()
+                TuiItem("${app.label.lowercase()} · ${mode.label}$next") { picking = app.pkg.takeIf { it != picking } }
                 if (picking == app.pkg) PICKABLE_MODES.forEach { m ->
                     // the current mode is grey and inert; picking another closes the picker
                     TuiItem("  [${m.label}]", style = if (m == mode) Tui.Item.copy(color = Tui.Secondary) else Tui.Item) {
