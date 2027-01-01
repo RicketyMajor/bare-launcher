@@ -90,6 +90,4 @@ class UsageReader(private val context: Context) {
         }
         return list
     }
-
-    fun today(now: Long = System.currentTimeMillis()): Today? = events(now)?.let { summarize(it, now, context.packageName) }
 }

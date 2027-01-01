@@ -176,14 +176,17 @@ class HomeActivity : ComponentActivity() {
             val now = System.currentTimeMillis()
             val start = container.usage.startOfToday()
             val events = withContext(Dispatchers.IO) { container.usage.events(now) }
-            today = events?.let { summarize(it, now, packageName) }
             val opens = container.db.launches().since(start)
+            val blocks = container.db.avisos().blocksBetween(start, now)
+            val rules = container.rules.value
+            val (summary, evaded) = withContext(Dispatchers.Default) { // a day of events can be tens of thousands
+                val bareOpens = opens.filter { it.opened }.map { BareOpen(it.pkg, it.time) }
+                events?.let { summarize(it, now, packageName) } to
+                    (events?.let { evasions(it, bareOpens, blocks) { pkg -> rules.modeOf(pkg) in WATCHED } } ?: 0)
+            }
+            today = summary
             noReason = opens.count { !it.opened }
-            evasionCount = events?.let { ev ->
-                val rules = container.rules.value
-                val blocks = container.db.avisos().blocksBetween(start, now)
-                evasions(ev, opens.filter { it.opened }.map { BareOpen(it.pkg, it.time) }, blocks) { rules.modeOf(it) in WATCHED }
-            } ?: 0
+            evasionCount = evaded
             usageChecked = true
         }
     }
