@@ -145,7 +145,7 @@ class HomeActivity : ComponentActivity() {
         )
         val missing = wanted.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 0) // once per creation, no loop
-        onBackPressedDispatcher.addCallback(this) { } // back on home does nothing (SPEC 5.5)
+        onBackPressedDispatcher.addCallback(this) { motiveAsk = null } // closes the motive screen; else nothing (SPEC 5.5)
         // No alerts left → the next one opens on avisos. Collected here, not in Compose, which pauses while home is stopped.
         lifecycleScope.launch {
             container.avisos.pending.collect { list ->
