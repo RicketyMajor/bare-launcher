@@ -89,6 +89,22 @@ class RelaxTest {
     }
 
     @Test
+    fun askingTheSameRelaxAgainKeepsTheWait() { // phone, session 11: re-tapping [libre] restarted the wait
+        val first = change(Ajustes(), waFree, base, now = 0)
+        assertEquals(first, change(first, waFree, base, now = 5 * min))
+        val both = change(first, Ajustes(motiveWaitS = 2), base, now = 0)
+        assertEquals(both, change(both, waFree, base, now = 5 * min)) // already inside a bigger pending
+    }
+
+    @Test
+    fun theWaitEndsOnAWholeMinute() { // `a las HH:MM` turns white at HH:MM:00, not up to 59 s later
+        assertEquals(11 * min, change(Ajustes(), waFree, base, now = 1).pending?.from)
+        assertEquals(11 * min, change(Ajustes(), waFree, base, now = min - 1).pending?.from)
+        assertEquals(11 * min + APPLY_WINDOW_MS, change(Ajustes(), waFree, base, now = 30_000).pending?.until)
+        assertEquals(20 * min, change(Ajustes(), waFree, base, now = 10 * min).pending?.from)
+    }
+
+    @Test
     fun hardeningKeepsThePending() {
         val p = change(Ajustes(), waFree, base, now = 0)
         val a = change(p, Ajustes(modes = mapOf("gm" to Mode.BLOCKED)), base, now = min)

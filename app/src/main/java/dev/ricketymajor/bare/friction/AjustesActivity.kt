@@ -152,7 +152,7 @@ class AjustesActivity : ComponentActivity() {
                     TuiItem("  [${m.label}]", style = if (m == mode) Tui.Item.copy(color = Tui.Secondary) else Tui.Item) {
                         if (m != mode) {
                             picking = null
-                            say(store.change(Ajustes(modes = mapOf(app.pkg to m))))
+                            submit(Ajustes(modes = mapOf(app.pkg to m)))
                         }
                     }
                 }
@@ -162,7 +162,7 @@ class AjustesActivity : ComponentActivity() {
             TuiItem("relajar · ${rules.general.relaxWaitMin} min") { ask = Ask.RELAX; query = "" }
             Section("perfiles de instagram")
             ajustes.igProfiles.orEmpty().forEach { p -> // the @ is shown only here, on the phone (D4)
-                TuiItem("@$p  [quitar]") { say(store.change(Ajustes(igProfiles = ajustes.igProfiles.orEmpty() - p))) }
+                TuiItem("@$p  [quitar]") { submit(Ajustes(igProfiles = ajustes.igProfiles.orEmpty() - p)) }
             }
             TuiItem("[agregar]") { ask = Ask.PROFILE; query = "" }
             Section("fijas")
@@ -209,7 +209,7 @@ class AjustesActivity : ComponentActivity() {
             message = "no se pudo importar: $it"
             return@launch
         }
-        say(store.change(a.copy(pending = null)))
+        submit(a.copy(pending = null))
     }
 
     /** A pinned app or shortcut with its actions. [Fit]: TuiItem fills the width, so actions take only their text. */
@@ -218,8 +218,8 @@ class AjustesActivity : ComponentActivity() {
         val action = Tui.Small.copy(color = Tui.Text)
         Row(verticalAlignment = Alignment.CenterVertically) {
             BasicText(label, Modifier.weight(1f), style = Tui.Item, maxLines = 1)
-            TuiItem("[subir]", Fit, style = action) { say(store.change(up())) }
-            TuiItem("  [quitar]", Fit, style = action) { say(store.change(remove())) }
+            TuiItem("[subir]", Fit, style = action) { submit(up()) }
+            TuiItem("  [quitar]", Fit, style = action) { submit(remove()) }
         }
     }
 
@@ -251,14 +251,21 @@ class AjustesActivity : ComponentActivity() {
             }
             return
         }
-        say(store.change(c))
+        submit(c)
         ask = null
         query = ""
     }
 
-    /** After a change: when it went pending, say from when `[aplicar]` works. */
-    private fun say(pending: Boolean) {
-        message = if (pending) "pendiente: aplica desde las ${hhmm(store.ajustes.value.pending?.from ?: 0)}" else "listo"
+    /** Every edit and import: applied now, or pending; say from when `[aplicar]` works. */
+    private fun submit(c: Ajustes) {
+        val before = store.ajustes.value.pending
+        val relaxing = store.change(c)
+        val p = store.ajustes.value.pending
+        message = when {
+            !relaxing || p == null -> "listo"
+            p == before -> "ya está pendiente: aplica desde las ${hhmm(p.from)}" // asking again keeps the wait
+            else -> "pendiente: aplica desde las ${hhmm(p.from)}"
+        }
     }
 
     private companion object {

@@ -98,14 +98,19 @@ fun relaxes(base: Rules, before: Ajustes, after: Ajustes): Boolean {
 /**
  * Every edit and import goes through here. Hardening/neutral: applied now (a pending stays).
  * Relaxing (even mixed): the whole [c] joins the pending and the wait restarts, using the wait in force now.
+ * Asking again for what is already pending changes nothing (the wait keeps running). The wait ends on a
+ * whole minute, so `[aplicar] a las HH:MM` turns white at HH:MM:00.
  */
 fun change(a: Ajustes, c: Ajustes, base: Rules, now: Long): Ajustes {
     val after = merge(a, c)
     if (!relaxes(base, a, after)) return after
-    val from = now + effective(base, a).general.relaxWaitMin * 60_000L
     val joined = a.pending?.let { merge(it.change, c) } ?: c
+    if (joined == a.pending?.change) return a
+    val from = ceilMinute(now + effective(base, a).general.relaxWaitMin * 60_000L)
     return a.copy(pending = Pending(joined, from, from + APPLY_WINDOW_MS))
 }
+
+private fun ceilMinute(ms: Long): Long = (ms + 59_999) / 60_000 * 60_000
 
 /** `[aplicar]`: the pending merged in, or null outside its window. */
 fun applyPending(a: Ajustes, now: Long): Ajustes? =
